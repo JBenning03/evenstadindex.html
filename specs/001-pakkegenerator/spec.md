@@ -41,6 +41,9 @@ Kunden skal kunne kjøpe en komplett lydpakke og være trygg på at den virker. 
 | F16 | Ordrebekreftelsen viser leveringsdato og e-postadressen øverst, deretter hva som skjer, angrerett og koblingsskjemaet. | T7, H8 | ui: «Kari» |
 | F17 | Hver side er merket som studentprototype. Skjemaene sier at ingenting sendes eller lagres. | Føring 5 | ui: «forsiden …» |
 | F18 | Viktige steg registrerer målepunkter med GA4-navn (se plan). | Gevinst | manuell: `#/om` |
+| F19 | Forespørsler, bestillinger og e-poster deles mellom faner i samme nettleser, slik at kunde og selger kan demonstreres side om side. Demoen kan nullstilles. | Veileder | ui: «kunde og selger i hver sin fane» |
+| F20 | Bestillinger vises hos selgeren, som merker dem som plukket og sendt eller klar til henting. En bestilling med eget utstyr som ikke er kontrollert, kan ikke plukkes før selgeren har avklart det. | H6, føring 1 | ui: «kjøp gir bestilling», «bestilling uten kontroll» |
+| F21 | Kunden får e-post ved forespørsel, spørsmål fra selger, tilbud, ordrebekreftelse og sending. I prototypen vises e-postene i en demo-innboks. | H5, H8, T7 | ui: «kunde og selger», «kjøp gir bestilling» |
 
 ## Regler i pakkesjekken
 
@@ -74,9 +77,9 @@ Status for hele pakken er det alvorligste åpne funnet. «Må kontrolleres» bli
 | N2 | Kan brukes med tastatur alene. Fokus er synlig. Dialoger lukkes med Esc. Endringer leses opp for skjermleser. |
 | N3 | Ingen funn i automatisk tilgjengelighetskontroll (axe, WCAG 2.1 A og AA). |
 | N4 | Ingen feil i nettleserkonsollen. |
-| N5 | Ingen data sendes eller lagres. Ingen eksterne skript eller sporing. |
+| N5 | Ingen data sendes. Det brukeren gjør, lagres bare lokalt i nettleseren og kan nullstilles. Ingen eksterne skript eller sporing. |
 | N6 | Kjører fra en vanlig fil eller statisk webhotell uten byggesteg. |
 
 ## Utenfor denne versjonen
 
-Ekte produktdata og lagerstatus, betaling, innlogging, e-post, lagring av forespørsler og tilgangsstyring for selgere. Se backlog i [verification.md](verification.md).
+Ekte produktdata og lagerstatus, betaling, innlogging, ekte utsending av e-post, lagring på server og tilgangsstyring for selgere. Se backlog i [verification.md](verification.md).

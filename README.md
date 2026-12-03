@@ -2,9 +2,11 @@
 
 Klikkbar prototype av en pakkegenerator for lydutstyr, laget av gruppe 21 i IS-219 Digitalisering og tjenestedesign ved Universitetet i Agder, høsten 2026. Casen er Evenstad Musikk.
 
-Kunden svarer på fire spørsmål og får tre komplette pakker. En fast regelsjekk (pakkesjekken) kontrollerer at delene passer sammen, viser hvordan de kobles, og sier fra hvis noe mangler. Utstyr kunden har fra før, og som vi ikke kjenner modellen på, sendes til en selger. Selgeren kan godkjenne eller rette pakken og sende et tilbud.
+Kunden svarer på fire spørsmål og får tre komplette pakker. En fast regelsjekk (pakkesjekken) kontrollerer at delene passer sammen, viser hvordan de kobles, og sier fra hvis noe mangler. Utstyr kunden har fra før, og som vi ikke kjenner modellen på, sendes til en selger. Selgeren kan godkjenne eller rette pakken og sende et tilbud, og plukker og sender bestillingene. E-postene kunden får, vises i en demo-innboks.
 
-> Dette er en studentprototype og ikke en nettbutikk. Produktene er generiske, prisene er eksempler, og ingenting brukeren skriver blir sendt eller lagret.
+Forespørsler, bestillinger og e-poster lagres i nettleseren. Åpne kundevisningen og selgervisningen i hver sin fane, så ser du at det kunden sender, dukker opp hos selgeren med en gang. «Nullstill demoen» nederst på siden legger inn eksempeldataene på nytt.
+
+> Dette er en studentprototype og ikke en nettbutikk. Produktene er generiske, prisene er eksempler, og ingenting sendes. Det brukeren gjør, lagres bare i hennes egen nettleser.
 
 ## Prøv den
 
@@ -21,6 +23,9 @@ Snarveier som er nyttige i demo og rapport:
 | `#/pakke/live/2?har=` | Band og arrangement, Pluss |
 | `#/selger` | Selgervisningen med eksempelforespørsler |
 | `#/selger/kari` | Kari: egne høyttalere som må kontrolleres |
+| `#/selger/ordre` | Bestillingene selgeren skal plukke og sende |
+| `#/selger/ordre/EM-48217` | Bestilling der kunden kjøpte uten at mikrofonen var kontrollert |
+| `#/epost` | Demo-innboksen med e-postene kundene får |
 | `#/om` | Slik fungerer anbefalingene, reglene og målepunktene |
 
 ## Mappestruktur

@@ -32,7 +32,8 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
 
   await t.test('forsiden har én startknapp og prototypemerking', async () => {
     const p = await open(browser, '#/');
-    assert.equal(await p.locator('main a.btn.primary, main button.btn.primary').count(), 1);
+    assert.equal(await p.locator('main a.btn, main button.btn').count(), 1, 'én knapp på forsiden');
+    assert.equal(await p.locator('[data-act=start]').count(), 1);
     assert.match(await text(p, '.proto-bar'), /Studentprototype/);
     assert.deepEqual(p.errors, []);
   });
@@ -156,8 +157,50 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.deepEqual(p.errors, []);
   });
 
+  await t.test('kunde og selger i hver sin fane: forespørselen dukker opp hos selgeren uten å laste siden på nytt', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const seller = await ctx.newPage(); await seller.goto(URL + '#/selger'); await seller.waitForSelector('h1');
+    const before = await seller.locator('table.inbox tbody tr').count();
+    const cust = await ctx.newPage(); await cust.goto(URL + '#/pakke/stream/1?har=pc,xlrmic'); await cust.waitForSelector('h1');
+    await cust.click('.pk-sum [data-act=ask-pkg]'); await onPage(cust, /Send pakken/);
+    await cust.fill('#f-name', 'Henrik Larsen'); await cust.fill('#f-mail', 'henrik@eksempel.no');
+    await cust.click('#reqform button[type=submit]'); await onPage(cust, /sendt til en selger/);
+    await seller.waitForFunction(n => document.querySelectorAll('table.inbox tbody tr').length === n + 1, before);
+    assert.match(await text(seller, 'table.inbox tbody tr'), /Henrik Larsen/);
+    await cust.goto(URL + '#/epost'); await cust.waitForSelector('.mail-list');
+    assert.match(await text(cust, '.mail-list'), /Vi har mottatt forespørselen din/);
+    await ctx.close();
+  });
+
+  await t.test('kjøp gir bestilling hos selgeren, og kunden får e-post når pakken sendes', async () => {
+    const p = await open(browser, '#/pakke/dj/0?har=pc');
+    await p.click('.pk-sum [data-act=checkout]'); await onPage(p, /Kassen/);
+    await p.fill('#c-name', 'Dina Sol'); await p.fill('#c-mail', 'dina@eksempel.no');
+    await p.click('#coform button[type=submit]'); await onPage(p, /Takk for bestillingen/);
+    const no = (await text(p, 'main .muted')).match(/EM-\d+/)[0];
+    await p.click('text=Åpne bestillingen som selger'); await onPage(p, new RegExp(no));
+    await p.click('[data-act=ostep][data-v=plukket]');
+    await p.click('[data-act=ostep][data-v=sendt]');
+    assert.match(await text(p, '.rs'), /Sendt/);
+    await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
+    const list = await text(p, '.mail-list');
+    assert.match(list, new RegExp('Pakken din er sendt \\(' + no + '\\)'));
+    assert.match(list, new RegExp('Ordrebekreftelse ' + no));
+    assert.deepEqual(p.errors, []);
+  });
+
+  await t.test('bestilling uten kontroll av eget utstyr kan ikke plukkes før selgeren har avklart det', async () => {
+    const p = await open(browser, '#/selger/ordre/EM-48217');
+    assert.equal(await p.locator('[data-act=ostep]').getAttribute('aria-disabled'), 'true');
+    await p.click('[data-act=ocontact]');
+    await p.click('[data-act=oresolve]');
+    assert.equal(await p.locator('[data-act=ostep]').getAttribute('aria-disabled'), null);
+    await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
+    assert.match(await text(p, '.mail-list'), /Vi vil sjekke utstyret ditt/);
+  });
+
   await t.test('mobil: ingen sider er bredere enn skjermen', async () => {
-    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/selger', '#/selger/kari', '#/om']) {
+    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/selger', '#/selger/kari', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost/mevaordre', '#/om']) {
       const p = await open(browser, h, { width: 360, height: 780 });
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(w <= 360, `${h}: ${w}px`);
