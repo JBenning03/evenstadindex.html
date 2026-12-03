@@ -7,9 +7,10 @@ Siste kjøring: 3. desember 2026. Alt under kan kjøres på nytt med kommandoene
 | Kontroll | Resultat |
 | --- | --- |
 | Regeltester (`tests/rules.test.js`) | 29 av 29 bestått. Hver regel R1–R15 slår til når den skal, ikke ellers, og forslaget løser problemet. Alle 15 pakkemaler er uten feil, og det samme gjelder 744 pakker bygget med alle 248 kombinasjoner av eget utstyr på alle tre nivåer. |
-| Nettlesertester (`tests/ui.test.js`) | 15 av 15 bestått i Chromium, kjørt tre ganger på rad uten ustabile resultater. Blant dem: kunde og selger i hver sin fane, bestilling hos selgeren og e-post til kunden. |
+| Nettlesertester (`tests/ui.test.js`) | 16 av 16 bestått i Chromium, kjørt tre ganger på rad uten ustabile resultater. Blant dem: kunde og selger i hver sin fane, bestilling hos selgeren og e-post til kunden. |
 | Tilgjengelighet (axe-core 4, WCAG 2.1 A og AA) | Ingen funn på 13 sider og tilstander: forside, veiviser steg 1 og 3, forslag, pakke, send til selger, kasse, forespørsler, forespørsel, bestillinger, bestilling, demo-innboks og «Slik fungerer anbefalingene». |
 | Mobil | Ingen sider er bredere enn 360 px. Koblingsskjemaet legger seg loddrett. |
+| Døde klikk (`tests/dode-klikk.js`) | Hver knapp og lenke på 18 sider og tilstander er trykket på. Alle gjør noe, bortsett fra lenker til siden man allerede står på og nivået som allerede er valgt. Gjennomgangen fant at «Usikker, eller noe annet?» i veiviseren ikke gjorde noe, og at Tilbake fra selgerskjemaet gikk til forsiden. Begge er rettet og har fått egen test. |
 | Konsollfeil | Ingen i noen av testene eller i gjennomgangen. |
 | KI-simulert gjennomgang (`tests/gjennomgang.js`) | Seks profiler gjennomført uten feil. Fire svakheter funnet og rettet (se under). |
 

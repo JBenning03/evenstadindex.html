@@ -24,6 +24,7 @@
     inline: 'acc', hpamp: 'acc', di: 'acc', pop: 'acc', shield: 'acc', 'cable-xlr': 'cable', 'cable-jack': 'cable', arm: 'stand', deskstand: 'stand',
     floorstand: 'stand', spkstand: 'stand', headphones: 'hp', monitor: 'spk', pa: 'spk', sub: 'spk', wedge: 'spk', camera: 'video', light: 'video', laptop: 'ext', guitar: 'ext' };
   const USE_CAT = { stream: 'mic', pod: 'hub', studio: 'acc', live: 'spk', dj: 'hp' };
+  const USE_FOR = { stream: 'Twitch, YouTube, Discord og spill', pod: 'Samtaler, intervjuer og lydbøker', studio: 'Sang, gitar, keyboard og egne låter', live: 'Band, kor, taler, quiz og fest', dj: 'Øve hjemme, fest og arrangement' };
   const ico = (kind, size, cls) => `<span class="ico cat-${KIND_CAT[kind] || 'ext'}${cls ? ' ' + cls : ''}">${icon(kind, size)}</span>`;
   const P = id => R.product(id);
   const plural = (n, one, many) => n === 1 ? one : many;
@@ -181,14 +182,22 @@
     if (step > 1 && !S.use) return go('#/veiviser/1');
     if (step > 2 && !S.exp) return go('#/veiviser/2');
     if (step === 1) {
+      const card = u => {
+        const from = Math.min(...u.levels.map((lv, i) => R.total(R.buildPackage(u.key, i, new Set()))));
+        return `<button type="button" class="choice${S.use === u.key ? ' sel' : ''}" data-act="use" data-v="${u.key}" aria-pressed="${S.use === u.key}" data-fid="use-${u.key}">
+          <span class="ico">${icon(u.icon, 44)}</span><strong>${esc(u.n)}</strong><span>${esc(u.d)}</span>
+          <span class="choice-ex">${esc(USE_FOR[u.key])}</span><span class="choice-from">Fra ${kr(from)}</span></button>`;
+      };
       return `${progress(1)}<section class="wz">
         <h1 tabindex="-1">Hva skal du bruke utstyret til?</h1>
-        <div class="choice-grid">${Object.values(USES).map(u => `
-          <button type="button" class="choice${S.use === u.key ? ' sel' : ''}" data-act="use" data-v="${u.key}" aria-pressed="${S.use === u.key}" data-fid="use-${u.key}">
-            <span class="ico cat-${USE_CAT[u.key]}">${icon(u.icon, 52)}</span><strong>${esc(u.n)}</strong><span>${esc(u.d)}</span></button>`).join('')}
-          <button type="button" class="choice choice-other" data-act="ask-other" data-fid="use-other">
-            <strong>Noe annet, eller vet ikke helt</strong><span>Beskriv hva du vil gjøre, så hjelper en selger deg</span></button>
-        </div></section>`;
+        <p class="muted">Velg det som ligner mest. Du kan endre alt etterpå.</p>
+        <h2 class="grp">Lage innhold</h2>
+        <div class="choice-grid">${['stream', 'pod', 'studio'].map(k => card(USES[k])).join('')}</div>
+        <h2 class="grp">Lyd til publikum</h2>
+        <div class="choice-grid two">${['live', 'dj'].map(k => card(USES[k])).join('')}</div>
+        <button type="button" class="choice-other-row" data-act="ask-other" data-fid="use-other">
+          <span><strong>Usikker, eller noe annet?</strong> Beskriv hva du vil gjøre, så setter en selger sammen et forslag.</span><span class="arrow" aria-hidden="true">›</span></button>
+      </section>`;
     }
     if (step === 2) {
       return `${progress(2)}<section class="wz narrow">
@@ -235,7 +244,7 @@
   function previewHTML() {
     if (!S.use) return `<aside class="preview" id="preview" aria-label="Pakken din så langt"><h2>Pakken din så langt</h2>
       <p class="pv-empty">Velg hva du skal bruke utstyret til, så bygger vi pakken her mens du svarer.</p>
-      <ul class="pv-list">${['mic', 'interface', 'cable-xlr', 'headphones'].map(k => `<li class="pv-own">${ico(k, 30)}<span>Sjekkes mot hverandre</span></li>`).join('')}</ul></aside>`;
+      <ul class="pv-list">${[['mic', 'Mikrofon og alt den trenger'], ['cable-xlr', 'Kabler og stativ er med'], ['interface', 'Delene sjekkes mot hverandre'], ['headphones', 'Pris og levering med en gang']].map(([k, t]) => `<li class="pv-own">${ico(k, 30)}<span>${t}</span></li>`).join('')}</ul></aside>`;
     const use = USES[S.use], pr = R.proposals(S.use, S.owned, S.budget);
     const p = pr.all.find(x => x.i === pr.recommended);
     const del = R.delivery(p.lines, new Date());
@@ -287,7 +296,7 @@
         const diff = prev ? R.levelDiff(prev.lines, p.lines) : [];
         const items = p.lines.filter(l => !l.owned);
         return `<article class="lv${rec ? ' rec' : ''}" aria-labelledby="lv-${p.i}">
-          ${rec ? `<p class="lv-flag">${S.budget != null && !pr.overBudget ? 'Passer budsjettet ditt' : 'Vårt forslag'}</p>` : ''}
+          <p class="lv-flag${rec ? '' : ' ghost'}"${rec ? '' : ' aria-hidden="true"'}>${S.budget != null && !pr.overBudget ? 'Passer budsjettet ditt' : 'Vårt forslag'}</p>
           <h2 id="lv-${p.i}">${esc(p.name)}</h2><p class="lv-d">${esc(p.d)}</p>
           <p class="lv-price">${kr(p.total)}</p>
           <p class="lv-del">Levering ${dateText(del.date)}${del.fromSupplier ? '<br><small>En del sendes fra leverandør</small>' : '<br><small>Alt på lager</small>'}</p>
@@ -452,13 +461,15 @@
   }
 
   /* ---------- send til selger ---------- */
+  // Tilbake går til siden kunden kom fra, ikke til en fast side.
+  function backTo(fallback) { const p = S.prevRoute; return p && p !== '#' && !/^#\/(sporsmal|sendt|epost)/.test(p) ? p : fallback; }
   function requestForm() {
     const withPkg = !S.other && S.use && S.level != null && S.lines.length;
     const F = withPkg ? R.evaluate(S.lines, ctx()) : [];
     const checks = F.filter(f => f.level === 'kontroller' || f.level === 'feil' || f.level === 'advarsel');
     const d = S.draft || {};
     return `<section class="form-page narrow">
-      <p><a href="${withPkg ? '#/pakke' : '#/'}" class="back">${withPkg ? 'Tilbake til pakken' : 'Tilbake'}</a></p>
+      <p><a href="${backTo(withPkg ? '#/pakke' : '#/')}" class="back">Tilbake</a></p>
       <h1 tabindex="-1">${withPkg ? 'Send pakken til en selger' : 'Spør en selger'}</h1>
       <p class="lead small">${withPkg ? 'En selger ser over pakken, sjekker det vi ikke kan sjekke automatisk, og sender deg et tilbud på e-post. Det er gratis og ikke bindende.' : 'Fortell hva du skal gjøre, så setter en selger sammen et forslag til deg. Det er gratis og ikke bindende.'}</p>
       ${withPkg ? `<div class="req-pkg">
@@ -491,7 +502,7 @@
       id, name: data.name.trim(), email: data.email.trim(), received: new Date(), status: 'ny', fromYou: true,
       use: withPkg ? S.use : null, exp: S.exp, level: withPkg ? S.level : null, owned: new Set(S.owned), notes: Object.assign({}, S.notes),
       budget: withPkg ? S.budget : (parseInt(String(data.budget || '').replace(/\D/g, ''), 10) || null),
-      lines: withPkg ? S.lines.map(l => Object.assign({}, l)) : [], question: withPkg ? (data.question || '') : data.what, other: !withPkg,
+      lines: withPkg ? S.lines.map(l => Object.assign({}, l)) : [], question: withPkg ? (data.question || '') : data.what, other: !withPkg, seen: withPkg ? null : S.use,
       resolved: {}, decisions: [],
     };
     req.work = req.lines.map(l => Object.assign({}, l));
@@ -740,7 +751,7 @@
       <div class="sd-grid">
         <section class="panel sd-need" aria-labelledby="sdn"><h2 id="sdn">Kunden</h2>
           <dl>
-            <dt>Gjelder</dt><dd>${r.other ? 'Fritekst, ingen pakke valgt' : esc(USES[r.use].n) + ', ' + esc(USES[r.use].levels[r.level].n)}</dd>
+            <dt>Gjelder</dt><dd>${r.other ? 'Fritekst, ingen pakke valgt' + (r.seen ? ` (så på pakkene for ${esc(lc(USES[r.seen].short))})` : '') : esc(USES[r.use].n) + ', ' + esc(USES[r.use].levels[r.level].n)}</dd>
             <dt>Erfaring</dt><dd>${r.exp ? esc(EXP.find(e => e.k === r.exp).n) : 'Ikke oppgitt'}</dd>
             <dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd>
             <dt>Budsjett</dt><dd>${r.budget ? kr(r.budget) : 'Ikke oppgitt'}</dd>
@@ -1006,6 +1017,7 @@
     const route = ROUTES.find(([re]) => re.test(h));
     if (!route) { location.hash = '#/'; return; }
     const newRoute = h !== S.lastRoute;
+    if (newRoute) { S.prevRoute = S.lastRoute; S.lastRoute = h; }
     const fid = !newRoute && document.activeElement && document.activeElement.getAttribute('data-fid');
     const scroll = window.scrollY;
     const html = route[1](h.match(route[0]));
@@ -1022,7 +1034,6 @@
     document.title = (h1 ? h1.textContent.trim() + ' – ' : '') + 'Pakkegeneratoren (prototype)';
     closeGloss();
     if (newRoute) {
-      S.lastRoute = h;
       window.scrollTo(0, 0);
       if (h1 && S.navigated) h1.focus({ preventScroll: true });
       S.navigated = true;
@@ -1149,8 +1160,8 @@
     },
     jump(el, e) { e.preventDefault(); const t = document.getElementById(el.dataset.v); if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); const b = t.querySelector('button, a'); if (b) b.focus({ preventScroll: true }); } },
     checkout() { track('begin_checkout', { value: R.total(S.lines), currency: 'NOK' }); },
-    'ask-pkg'() { S.other = false; },
-    'ask-other'() { S.other = true; },
+    'ask-pkg'(el) { S.other = false; if (el.dataset.level != null && S.use) { S.level = +el.dataset.level; resetPackage(); } if (el.tagName !== 'A') go('#/sporsmal'); },
+    'ask-other'(el) { S.other = true; if (el.tagName !== 'A') go('#/sporsmal'); },
     reset() { Object.assign(S, { remembered: new Set(), use: null, exp: null, owned: new Set(), notes: {}, budget: null, level: null, lines: [], resolved: {}, order: null }); },
     gloss(el) { openGloss(el); },
     undo() { if (S.undo) { const u = S.undo; S.undo = null; toastEl.hidden = true; u(); } },
