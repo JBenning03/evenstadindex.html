@@ -20,13 +20,13 @@ Kontrollene sier at prototypen gjør det spesifikasjonen sier. De sier ikke om e
 | Funn | Endring i prototypen | Krav | Kontrollert av |
 | --- | --- | --- | --- |
 | T1 To startknapper | Én startknapp. «Spør en selger» er en lenke i teksten under. | F1 | ui: forsiden |
-| T2 DJ manglet | DJ er eget bruksområde med tre nivåer. «Noe annet» går til en selger. | F2 | ui: Henrik · gjennomgang D5 |
-| T3 Budsjett var gjetning, «Ingen pakke» | Skalaen viser prisen på de faktiske pakkene. Lavt budsjett gir den rimeligste pakken og vei til selger. | F3, F5 | regler + ui: budsjett · gjennomgang D2 |
-| T4 Nødvendig del fjernet uten varsel | Dialog med konsekvens før fjerning, brudd i koblingsskjemaet og knapp som legger delen tilbake. Merket «Nødvendig» på delene. | F8 | regler + ui: fjerne · gjennomgang D1, D4 |
-| T5 Ville bytte deler | «Bytt» med prisforskjell, hva pakkesjekken legger til eller fjerner, og alternativer som ikke passer, med grunnen. | F10 | ui: bytte · gjennomgang D3 |
-| T6 Fagord ble ikke forstått | Fagord kan trykkes på og forklares der de står. Nybegynnere får forklaring til hver del. | F11 | ui: fagord · gjennomgang Henrik, D4 |
-| T7 Levering og e-post ble oversett | Dato og e-post i to tydelige felt øverst på ordrebekreftelsen, synlige uten å rulle. | F16 | ui: Kari · gjennomgang D5 |
-| Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. | F13, F14 | ui: forespørsel, Kari · gjennomgang D3 |
+| T2 DJ manglet | DJ er eget bruksområde med tre nivåer. «Noe annet» går til en selger. | F2 | ui: Henrik, gjennomgang D5 |
+| T3 Budsjett var gjetning, «Ingen pakke» | Skalaen viser prisen på de faktiske pakkene. Lavt budsjett gir den rimeligste pakken og vei til selger. | F3, F5 | regler + ui: budsjett, gjennomgang D2 |
+| T4 Nødvendig del fjernet uten varsel | Dialog med konsekvens før fjerning, brudd i koblingsskjemaet og knapp som legger delen tilbake. Merket «Nødvendig» på delene. | F8 | regler + ui: fjerne, gjennomgang D1, D4 |
+| T5 Ville bytte deler | «Bytt» med prisforskjell, hva pakkesjekken legger til eller fjerner, og alternativer som ikke passer, med grunnen. | F10 | ui: bytte, gjennomgang D3 |
+| T6 Fagord ble ikke forstått | Fagord kan trykkes på og forklares der de står. Nybegynnere får forklaring til hver del. | F11 | ui: fagord, gjennomgang Henrik, D4 |
+| T7 Levering og e-post ble oversett | Dato og e-post i to tydelige felt øverst på ordrebekreftelsen, synlige uten å rulle. | F16 | ui: Kari, gjennomgang D5 |
+| Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. | F13, F14 | ui: forespørsel, Kari, gjennomgang D3 |
 
 ## KI-simulert gjennomgang
 
