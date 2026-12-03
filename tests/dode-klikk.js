@@ -1,4 +1,4 @@
-// Kjør: node tests/dode-klikk.js. Klikker på hver knapp og lenke på 18 sider og melder fra om klikk som ikke gjør noe.
+// Kjør: node tests/dode-klikk.js. Klikker på hver knapp og lenke på 24 sider og melder fra om klikk som ikke gjør noe.
 // Finner «døde klikk»: knapper og lenker som ikke endrer noe når man trykker på dem.
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const path = require('path');
@@ -20,6 +20,12 @@ const SETUPS = {
   'sander': async p => { await p.goto(U + '#/selger/sander'); },
   'ordre-selger': async p => { await p.goto(U + '#/selger/ordre/EM-48217'); },
   'tilbud': async p => { await p.goto(U + '#/tilbud/martin'); },
+  'tilbud-avsla': async p => { await p.goto(U + '#/tilbud/martin'); await p.click('[data-act=offerpanel][data-k=avsla]'); await p.click('label.chip:has-text("For dyrt")'); },
+  'tilbud-endre': async p => { await p.goto(U + '#/tilbud/martin'); await p.click('[data-act=offerpanel][data-k=endre]'); },
+  'tilbud-avslatt': async p => { await p.goto(U + '#/tilbud/lina'); },
+  'tilbud-endring': async p => { await p.goto(U + '#/tilbud/jonas'); },
+  'jonas': async p => { await p.goto(U + '#/selger/jonas'); },
+  'lina': async p => { await p.goto(U + '#/selger/lina'); },
   'epost': async p => { await p.goto(U + '#/epost/mevaordre'); },
   'om': async p => { await p.goto(U + '#/om'); },
 };
@@ -37,7 +43,7 @@ const SETUPS = {
       await setup(p); await p.waitForTimeout(200);
       const info = await p.evaluate(i => { const els = [...document.querySelectorAll('main a[href], main button, header a, footer a, footer button')].filter(e => e.offsetParent !== null); const el = els[i]; if (!el) return null; el.setAttribute('data-crawl', '1'); return { t: (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 50), act: el.dataset.act || '', href: el.getAttribute('href') || '', dis: el.disabled || el.getAttribute('aria-disabled') === 'true', blank: el.target === '_blank' }; }, i);
       if (!info || info.dis || info.blank || /^https?:/.test(info.href)) { await ctx.close(); continue; }
-      const snap = () => p.evaluate(() => [location.hash, document.querySelector('main').innerHTML.length + ':' + document.querySelector('main').innerHTML.slice(0, 2000).length, !!document.querySelector('dialog[open]'), !document.querySelector('#toast').hidden, !document.querySelector('#gloss').hidden, document.activeElement && document.activeElement.id, document.querySelector('main').innerHTML].join('|'));
+      const snap = () => p.evaluate(() => [location.hash, document.querySelector('main').innerHTML.length + ':' + document.querySelector('main').innerHTML.slice(0, 2000).length, !!document.querySelector('dialog[open]'), !document.querySelector('#toast').hidden, !document.querySelector('#gloss').hidden, document.activeElement && document.activeElement.id, [...document.querySelectorAll('main textarea, main input')].map(e => e.value).join('¦'), document.querySelector('main').innerHTML].join('|'));
       const before = await snap();
       try { await p.click('[data-crawl="1"]', { timeout: 2000 }); } catch (e) { dead.push(`${name}: «${info.t}» kunne ikke klikkes (${e.message.split('\n')[0]})`); await ctx.close(); continue; }
       await p.waitForTimeout(250);

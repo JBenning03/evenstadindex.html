@@ -247,8 +247,68 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.match(await text(p, '.items'), /Din mikrofon/);
   });
 
+  await t.test('kunden kan avslå et tilbud med grunn, selgeren ser grunnen, og kunden kan ombestemme seg', async () => {
+    const p = await open(browser, '#/tilbud/martin');
+    assert.equal(await p.locator('[data-act=offerpanel][data-k=avsla]').isVisible(), true, 'avslå står like synlig som be om endringer');
+    await p.click('[data-act=offerpanel][data-k=avsla]');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'dh', 'fokus flyttes til skjemaet');
+    assert.equal(await p.locator('[data-hint=pris]').isVisible(), false);
+    await p.click('label.chip:has-text("For dyrt")');
+    assert.equal(await p.locator('[data-hint=pris]').isVisible(), true, 'for dyrt gir tilbud om et rimeligere forslag');
+    await p.fill('#d-com', 'Fant samme mikrofon billigere.');
+    await p.click('#declineform button[type=submit]');
+    assert.match(await text(p, '.offer-state'), /Du avslo tilbudet/);
+    assert.match(await text(p, '.offer-state'), /gjelder fortsatt til/);
+    await p.click('.proto-note >> text=Åpne saken som selger');
+    await onPage(p, /Martin Strand/);
+    assert.match(await text(p, '.rs'), /Avslått/);
+    const says = await text(p, '.cust-says');
+    assert.match(says, /For dyrt/);
+    assert.match(says, /Fant samme mikrofon billigere/);
+    assert.equal(await p.locator('[data-act=sendoffer]').count(), 0, 'et avslått tilbud kan ikke sendes på nytt ved et uhell');
+    await p.goto(URL + '#/selger'); await p.waitForSelector('#caselist');
+    await p.click('[data-act=wsview][data-v=ferdig]');
+    assert.match(await text(p, '#caselist'), /Avslått: for dyrt/);
+    await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
+    assert.match(await text(p, '.mail-list'), /Du har avslått tilbudet/);
+    await p.goto(URL + '#/tilbud/martin'); await p.waitForSelector('.offer-state');
+    await p.click('.offer-state >> text=Godta likevel');
+    await onPage(p, /Kassen/);
+    assert.deepEqual(p.errors, []);
+  });
+
+  await t.test('kunden ber om endringer, og selgeren sender et nytt tilbud som viser hva som er endret', async () => {
+    const p = await open(browser, '#/tilbud/martin');
+    await p.click('[data-act=offerpanel][data-k=endre]');
+    await p.click('#changeform button[type=submit]');
+    assert.equal(await p.locator('#e-ctext').isVisible(), true, 'tomt ønske gir feilmelding');
+    await p.click('[data-act=csugg] >> text=Lavere pris');
+    assert.match(await p.locator('#c-text').inputValue(), /rimeligere/);
+    await p.click('#changeform button[type=submit]');
+    assert.match(await text(p, '.offer-state'), /Du ba om endringer/);
+    await p.goto(URL + '#/selger'); await p.waitForSelector('#caselist');
+    assert.match(await text(p, '#caselist'), /Martin Strand[\s\S]*Lag nytt tilbud/, 'saken er tilbake i Krever handling');
+    await p.goto(URL + '#/selger/martin'); await onPage(p, /Martin Strand/);
+    assert.match(await text(p, '.cust-says'), /rimeligere/);
+    assert.equal(await p.locator('[data-act=sendoffer]').getAttribute('aria-disabled'), 'true', 'kan ikke sende et likt tilbud uten forklaring');
+    await p.click('[data-act=srm][data-key^=pop]');
+    assert.equal(await p.locator('[data-act=sendoffer]').getAttribute('aria-disabled'), null);
+    assert.match(await p.locator('#reply').inputValue(), /Tok ut popfilter/);
+    assert.match(await p.locator('#reply').inputValue(), /mindre enn i forrige tilbud/);
+    await p.click('[data-act=sendoffer]');
+    assert.equal(await p.locator('[data-act=sqty]').count(), 0, 'et sendt tilbud er låst');
+    await p.click('.sd-sent a');
+    await onPage(p, /Nytt tilbud til deg/);
+    assert.match(await text(p, '.offer-items'), /Popfilter[\s\S]*Tatt ut/);
+    assert.match(await text(p, '.offer-was'), /mindre enn forrige tilbud/);
+    await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
+    assert.match(await text(p, '.mail-list'), /Nytt tilbud til deg/);
+    assert.match(await text(p, '.mail-list'), /Vi har fått ønsket ditt/);
+    assert.deepEqual(p.errors, []);
+  });
+
   await t.test('mobil: ingen sider er bredere enn skjermen', async () => {
-    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/selger', '#/selger/kari', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost/mevaordre', '#/om']) {
+    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/tilbud/martin', '#/tilbud/jonas', '#/selger', '#/selger/kari', '#/selger/jonas', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost/mevaordre', '#/om']) {
       const p = await open(browser, h, { width: 360, height: 780 });
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(w <= 360, `${h}: ${w}px`);

@@ -646,7 +646,7 @@
       {
         "t": "obs",
         "d": "Bestillingen hos selgeren",
-        "v": "EM-49042: D5, status Ny"
+        "v": "EM-49066: D5, status Ny"
       },
       {
         "t": "act",
@@ -663,7 +663,7 @@
       {
         "t": "obs",
         "d": "E-poster til kunden",
-        "v": "Pakken din er sendt (EM-49042), Ordrebekreftelse EM-49042"
+        "v": "Pakken din er sendt (EM-49066), Ordrebekreftelse EM-49066"
       }
     ],
     "errors": [],
