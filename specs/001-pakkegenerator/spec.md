@@ -43,6 +43,8 @@ Kunden skal kunne kjøpe en komplett lydpakke og være trygg på at den virker. 
 | F18 | Viktige steg registrerer målepunkter med GA4-navn (se plan). | Gevinst | manuell: `#/om` |
 | F19 | Forespørsler, bestillinger og e-poster deles mellom faner i samme nettleser, slik at kunde og selger kan demonstreres side om side. Demoen kan nullstilles. | Veileder | ui: «kunde og selger i hver sin fane» |
 | F20 | Bestillinger vises hos selgeren, som merker dem som plukket og sendt eller klar til henting. En bestilling med eget utstyr som ikke er kontrollert, kan ikke plukkes før selgeren har avklart det. | H6, føring 1 | ui: «kjøp gir bestilling», «bestilling uten kontroll» |
+| F22 | Selgeren har én arbeidsliste for forespørsler og bestillinger, med visninger, søk på navn, e-post, ordrenummer og produkt, frist (én arbeidsdag) og neste handling. Det som haster mest, står øverst. Hver sak viser kundens historikk. | H6, veileder | ui: «selgeren finner kunder med søk» |
+| F23 | Mens kunden svarer i veiviseren, viser «Pakken din så langt» pakken, prisen og leveringsdatoen. Kunden kan lagre pakken og åpne den igjen fra en lenke i e-posten. | H1, T3 | ui: «kunden kan lagre pakken» |
 | F21 | Kunden får e-post ved forespørsel, spørsmål fra selger, tilbud, ordrebekreftelse og sending. I prototypen vises e-postene i en demo-innboks. | H5, H8, T7 | ui: «kunde og selger», «kjøp gir bestilling» |
 
 ## Regler i pakkesjekken

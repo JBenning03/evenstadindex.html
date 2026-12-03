@@ -166,7 +166,7 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     await cust.fill('#f-name', 'Henrik Larsen'); await cust.fill('#f-mail', 'henrik@eksempel.no');
     await cust.click('#reqform button[type=submit]'); await onPage(cust, /sendt til en selger/);
     await seller.waitForFunction(n => document.querySelectorAll('table.inbox tbody tr').length === n + 1, before);
-    assert.match(await text(seller, 'table.inbox tbody tr'), /Henrik Larsen/);
+    assert.match(await text(seller, 'table.inbox tbody'), /Henrik Larsen/);
     await cust.goto(URL + '#/epost'); await cust.waitForSelector('.mail-list');
     assert.match(await text(cust, '.mail-list'), /Vi har mottatt forespørselen din/);
     await ctx.close();
@@ -197,6 +197,38 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.equal(await p.locator('[data-act=ostep]').getAttribute('aria-disabled'), null);
     await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
     assert.match(await text(p, '.mail-list'), /Vi vil sjekke utstyret ditt/);
+  });
+
+  await t.test('selgeren finner kunder med søk, og det som haster står øverst', async () => {
+    const p = await open(browser, '#/selger');
+    assert.match(await text(p, 'table.inbox tbody tr'), /Over fristen/, 'saken som er over fristen står øverst');
+    await p.keyboard.press('/');
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'wsq', '/ hopper til søket');
+    await p.keyboard.type('kari');
+    assert.equal(await p.locator('#caselist tr').count(), 1);
+    assert.match(await text(p, '#caselist'), /Kari Bakken/);
+    await p.fill('#wsq', 'EM-48217');
+    assert.match(await text(p, '#caselist'), /Thomas Berg/);
+    await p.fill('#wsq', 'finnes ikke');
+    assert.match(await text(p, '#caselist'), /Ingen saker passer/);
+    await p.fill('#wsq', '');
+    await p.click('[data-act=wsview][data-v=ferdig]');
+    assert.match(await text(p, 'h1'), /Ferdige/);
+    await p.click('#caselist tr >> nth=0');
+    await p.waitForFunction(() => /#\/selger\//.test(location.hash));
+    assert.match(await text(p, '.sd-need'), /Kundehistorikk/);
+  });
+
+  await t.test('kunden kan lagre pakken og åpne den igjen fra e-posten', async () => {
+    const p = await open(browser, '#/pakke/stream/1?har=pc,xlrmic');
+    await p.click('[data-act=savepkg]');
+    await p.fill('#save-mail', 'henrik@eksempel.no');
+    await p.click('[data-dlg=send]');
+    await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
+    await p.click('text=Pakken din er lagret');
+    await p.click('.mail-body a.btn');
+    await onPage(p, /Streaming: Anbefalt/);
+    assert.match(await text(p, '.items'), /Din mikrofon/);
   });
 
   await t.test('mobil: ingen sider er bredere enn skjermen', async () => {
