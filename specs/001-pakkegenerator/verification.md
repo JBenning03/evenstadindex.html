@@ -7,10 +7,10 @@ Siste kjøring: 3. desember 2026. Alt under kan kjøres på nytt med kommandoene
 | Kontroll | Resultat |
 | --- | --- |
 | Regeltester (`tests/rules.test.js`) | 29 av 29 bestått. Hver regel R1–R15 slår til når den skal, ikke ellers, og forslaget løser problemet. Alle 15 pakkemaler er uten feil, og det samme gjelder 744 pakker bygget med alle 248 kombinasjoner av eget utstyr på alle tre nivåer. |
-| Nettlesertester (`tests/ui.test.js`) | 16 av 16 bestått i Chromium, kjørt tre ganger på rad uten ustabile resultater. Blant dem: kunde og selger i hver sin fane, bestilling hos selgeren og e-post til kunden. |
+| Nettlesertester (`tests/ui.test.js`) | 18 av 18 bestått i Chromium, kjørt tre ganger på rad uten ustabile resultater. Blant dem: kunde og selger i hver sin fane, bestilling hos selgeren, e-post til kunden, og at kunden kan avslå et tilbud eller be om endringer. |
 | Tilgjengelighet (axe-core 4, WCAG 2.1 A og AA) | Ingen funn på 13 sider og tilstander: forside, veiviser steg 1 og 3, forslag, pakke, send til selger, kasse, forespørsler, forespørsel, bestillinger, bestilling, demo-innboks og «Slik fungerer anbefalingene». |
 | Mobil | Ingen sider er bredere enn 360 px. Koblingsskjemaet legger seg loddrett. |
-| Døde klikk (`tests/dode-klikk.js`) | Hver knapp og lenke på 18 sider og tilstander er trykket på. Alle gjør noe, bortsett fra lenker til siden man allerede står på og nivået som allerede er valgt. Gjennomgangen fant at «Usikker, eller noe annet?» i veiviseren ikke gjorde noe, og at Tilbake fra selgerskjemaet gikk til forsiden. Begge er rettet og har fått egen test. |
+| Døde klikk (`tests/dode-klikk.js`) | Hver knapp og lenke på 24 sider og tilstander er trykket på, også skjemaene for å avslå og be om endringer. Alle gjør noe, bortsett fra lenker til siden man allerede står på og nivået som allerede er valgt. Gjennomgangen fant at «Usikker, eller noe annet?» i veiviseren ikke gjorde noe, og at Tilbake fra selgerskjemaet gikk til forsiden. Begge er rettet og har fått egen test. Senere kom det fram at kunden bare kunne godta et tilbud, ikke avslå det. Det er også rettet (F24–F26). |
 | Konsollfeil | Ingen i noen av testene eller i gjennomgangen. |
 | KI-simulert gjennomgang (`tests/gjennomgang.js`) | Seks profiler gjennomført uten feil. Fire svakheter funnet og rettet (se under). |
 
@@ -27,7 +27,7 @@ Kontrollene sier at prototypen gjør det spesifikasjonen sier. De sier ikke om e
 | T5 Ville bytte deler | «Bytt» med prisforskjell, hva pakkesjekken legger til eller fjerner, og alternativer som ikke passer, med grunnen. | F10 | ui: bytte, gjennomgang D3 |
 | T6 Fagord ble ikke forstått | Fagord kan trykkes på og forklares der de står. Nybegynnere får forklaring til hver del. | F11 | ui: fagord, gjennomgang Henrik, D4 |
 | T7 Levering og e-post ble oversett | Dato og e-post i to tydelige felt øverst på ordrebekreftelsen, synlige uten å rulle. | F16 | ui: Kari, gjennomgang D5 |
-| Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. Bestillinger plukkes og sendes av selgeren, og kunden får e-post. | F13, F14, F20, F21 | ui: forespørsel, Kari, kjøp gir bestilling, gjennomgang D3 og D5 |
+| Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. Kunden kan godta, be om endringer eller avslå, og selgeren ser svaret og grunnen. Bestillinger plukkes og sendes av selgeren, og kunden får e-post. | F13, F14, F20, F21, F24–F26 | ui: forespørsel, Kari, kjøp gir bestilling, avslå tilbud, be om endringer, gjennomgang D3 og D5 |
 
 ## KI-simulert gjennomgang
 

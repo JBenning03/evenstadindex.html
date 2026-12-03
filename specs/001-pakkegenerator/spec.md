@@ -46,6 +46,9 @@ Kunden skal kunne kjøpe en komplett lydpakke og være trygg på at den virker. 
 | F22 | Selgeren har én arbeidsliste for forespørsler og bestillinger, med visninger, søk på navn, e-post, ordrenummer og produkt, frist (én arbeidsdag) og neste handling. Det som haster mest, står øverst. Hver sak viser kundens historikk. | H6, veileder | ui: «selgeren finner kunder med søk» |
 | F23 | Mens kunden svarer i veiviseren, viser «Pakken din så langt» pakken, prisen og leveringsdatoen. Kunden kan lagre pakken og åpne den igjen fra en lenke i e-posten. | H1, T3 | ui: «kunden kan lagre pakken» |
 | F21 | Kunden får e-post ved forespørsel, spørsmål fra selger, tilbud, ordrebekreftelse og sending. I prototypen vises e-postene i en demo-innboks. | H5, H8, T7 | ui: «kunde og selger», «kjøp gir bestilling» |
+| F24 | Kunden kan svare på et tilbud på tre måter som er like lette å finne: godta, be om endringer eller avslå. Å avslå krever ingen grunn, men kunden kan velge en og skrive en kommentar. Kunden får bekreftelse på e-post og kan ombestemme seg så lenge tilbudet gjelder (14 dager). | H5, T7 | ui: «kunden kan avslå et tilbud» |
+| F25 | Ber kunden om endringer, kommer saken tilbake i selgerens arbeidsliste med kundens ønske øverst. Selgeren kan ikke sende et likt tilbud uten å skrive hvorfor. Det nye tilbudet viser kunden hva som er lagt til, tatt ut og endret, og hva prisen er sammenlignet med forrige tilbud. | H6, T7 | ui: «kunden ber om endringer» |
+| F26 | Et tilbud er låst når det er sendt, slik at kunden alltid ser det samme som i e-posten. Et avslått tilbud vises som ferdig hos selgeren, med kundens grunn. | H6 | ui: «kunden kan avslå», «kunden ber om endringer» |
 
 ## Regler i pakkesjekken
 

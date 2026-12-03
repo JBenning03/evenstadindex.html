@@ -20,7 +20,7 @@ index.html
 - **Pakkelinje:** `{ id, q, owned?, auto? }`. `owned` er utstyr kunden har fra før (pris 0). `auto` betyr at pakkesjekken la den til.
 - **Kundens eget utstyr** med ukjent modell har egne produkter (`egen_xlrmic`, `egen_iface`, `egen_spk`) merket `unknown`. Reglene R5, R13 og R14 sender dem til kontroll.
 - **Funn:** `{ rule, level, title, text, fix, items, escalate? }`. `fix` er et konkret forslag (`add` eller `swap`) som kan brukes med ett klikk.
-- **Forespørsel (selger):** kundens svar, opprinnelig pakke (`lines`), selgerens arbeidskopi (`work`), avklarte punkter (`resolved`), beslutninger og status (Ny, Under arbeid, Venter på kunde, Tilbud sendt, Godtatt).
+- **Forespørsel (selger):** kundens svar, opprinnelig pakke (`lines`), selgerens arbeidskopi (`work`), avklarte punkter (`resolved`), beslutninger og status (Ny, Under arbeid, Venter på kunde, Tilbud sendt, Ønsker endringer, Godtatt, Bestilt, Avslått). Når tilbudet sendes, lagres en kopi (`offered`) med dato og versjon. Kundens ønsker om endringer (`changes`) og avslag med grunn (`declined`) lagres på forespørselen.
 
 ## Viktige funksjoner i rules.js
 
@@ -56,6 +56,7 @@ Navnene følger anbefalte hendelser for netthandel i Google Analytics 4, pluss e
 | `pakkesjekk_varsel`, `pakkesjekk_fiks` | Advarsel ved fjerning, forslag tatt i bruk | Feilkjøp som unngås |
 | `generate_lead` | Pakken sendes til en selger | Forespørsler og selgertid |
 | `tilbud_sendt`, `tilbud_godtatt` | Selgeren sender tilbud, kunden godtar | Forespørsler som blir salg |
+| `tilbud_endring`, `tilbud_avslatt` | Kunden ber om endringer eller avslår, med valgfri grunn | Hvorfor tilbud ikke blir salg |
 | `pakke_sendt` | Selgeren sender bestillingen | Tid fra bestilling til sending |
 | `begin_checkout`, `purchase` | Kassen og fullført ordre | Konvertering og ordreverdi |
 
