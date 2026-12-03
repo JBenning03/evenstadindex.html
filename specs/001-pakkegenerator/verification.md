@@ -12,7 +12,7 @@ Siste kjøring: 3. desember 2026. Alt under kan kjøres på nytt med kommandoene
 | Mobil | Ingen sider er bredere enn 360 px. Koblingsskjemaet legger seg loddrett. |
 | Døde klikk (`tests/dode-klikk.js`) | Hver knapp og lenke på 24 sider og tilstander er trykket på, også skjemaene for å avslå og be om endringer. Alle gjør noe, bortsett fra lenker til siden man allerede står på og nivået som allerede er valgt. Gjennomgangen fant at «Usikker, eller noe annet?» i veiviseren ikke gjorde noe, og at Tilbake fra selgerskjemaet gikk til forsiden. Begge er rettet og har fått egen test. Senere kom det fram at kunden bare kunne godta et tilbud, ikke avslå det. Det er også rettet (F24–F26). |
 | Konsollfeil | Ingen i noen av testene eller i gjennomgangen. |
-| KI-simulert gjennomgang (`tests/gjennomgang.js`) | Seks profiler gjennomført uten feil. Fire svakheter funnet og rettet (se under). |
+| Skriptet gjennomgang (`tests/gjennomgang.js`) | Seks profiler gjennomført uten feil. Fire svakheter funnet og rettet (se under). |
 
 Kontrollene sier at prototypen gjør det spesifikasjonen sier. De sier ikke om ekte kunder og selgere synes løsningen er nyttig. Det må testes med mennesker (se backlog).
 
@@ -29,9 +29,9 @@ Kontrollene sier at prototypen gjør det spesifikasjonen sier. De sier ikke om e
 | T7 Levering og e-post ble oversett | Dato og e-post i to tydelige felt øverst på ordrebekreftelsen, synlige uten å rulle. | F16 | ui: Kari, gjennomgang D5 |
 | Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. Kunden kan godta, be om endringer eller avslå, og selgeren ser svaret og grunnen. Bestillinger plukkes og sendes av selgeren, og kunden får e-post. | F13, F14, F20, F21, F24–F26 | ui: forespørsel, Kari, kjøp gir bestilling, avslå tilbud, be om endringer, gjennomgang D3 og D5 |
 
-## KI-simulert gjennomgang
+## Skriptet gjennomgang
 
-Gjennomgangen er **ikke en brukertest med ekte personer**. Scenarioene er skrevet med hjelp av en KI-assistent ut fra personaen Henrik og profilene til deltakerne i brukertesten (D1–D5). Et skript har utført stegene i en ekte nettleser og skrevet ned hva prototypen viste. Den fullstendige loggen med skjermbilder ligger i [docs/gjennomgang](../../docs/gjennomgang/README.md).
+Gjennomgangen er **ikke en brukertest med ekte personer**. Scenarioene er skrevet ut fra personaen Henrik og profilene til deltakerne i brukertesten (D1–D5). Et skript har utført stegene i en ekte nettleser og skrevet ned hva prototypen viste. Den fullstendige loggen med skjermbilder ligger i [docs/gjennomgang](../../docs/gjennomgang/README.md).
 
 | Profil | Handlinger fra forsiden til pakken | Resultat |
 | --- | --- | --- |

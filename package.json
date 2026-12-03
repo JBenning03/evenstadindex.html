@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node --test tests/rules.test.js",
     "test:ui": "node --test tests/ui.test.js",
-    "test:all": "node --test tests/rules.test.js tests/ui.test.js"
+    "test:all": "node --test tests/rules.test.js tests/ui.test.js",
+    "sjekk:klikk": "node tests/dode-klikk.js",
+    "gjennomgang": "node tests/gjennomgang.js"
   },
   "devDependencies": {
     "playwright": "^1.65.0"

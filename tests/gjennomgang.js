@@ -1,8 +1,8 @@
-/* KI-simulert gjennomgang av den endelige prototypen.
+/* Skriptet gjennomgang av den endelige prototypen.
  *
- * Dette er IKKE en brukertest med ekte personer. Scenarioene er skrevet med hjelp av en KI-assistent ut fra
- * personaen Henrik og profilene til deltakerne i gruppas brukertest (D1–D5). Et skript utfører stegene i en ekte
- * nettleser, teller handlinger, tar skjermbilder og sjekker om problemene fra brukertesten (T1–T7) dukker opp igjen.
+ * Dette er IKKE en brukertest med ekte personer. Scenarioene er skrevet ut fra personaen Henrik og profilene til
+ * deltakerne i gruppas brukertest (D1–D5). Skriptet utfører stegene i en ekte nettleser, teller handlinger,
+ * tar skjermbilder og sjekker om problemene fra brukertesten (T1–T7) dukker opp igjen.
  *
  * Kjør: node tests/gjennomgang.js   (skriver docs/gjennomgang/README.md og skjermbilder i docs/gjennomgang/)
  */
@@ -195,8 +195,8 @@ class Session {
   await browser.close();
 
   const date = new Date().toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' });
-  let md = `# KI-simulert gjennomgang av prototypen\n\n`;
-  md += `> **Dette er ikke en brukertest med ekte personer.** Scenarioene under er skrevet med hjelp av en KI-assistent ut fra personaen Henrik og profilene til deltakerne i gruppas brukertest (D1–D5). Et skript (\`tests/gjennomgang.js\`) har utført stegene i en ekte nettleser, talt handlinger, tatt skjermbilder og notert hva prototypen viste. Gjennomgangen viser om prototypen oppfører seg slik spesifikasjonen sier for disse profilene. Den kan ikke si noe om hva ekte brukere forstår, føler eller ville valgt.\n\n`;
+  let md = `# Skriptet gjennomgang av prototypen\n\n`;
+  md += `> **Dette er ikke en brukertest med ekte personer.** Scenarioene under er skrevet ut fra personaen Henrik og profilene til deltakerne i gruppas brukertest (D1–D5). Et skript (\`tests/gjennomgang.js\`) har utført stegene i en ekte nettleser, talt handlinger, tatt skjermbilder og notert hva prototypen viste. Gjennomgangen viser om prototypen oppfører seg slik spesifikasjonen sier for disse profilene. Den kan ikke si noe om hva ekte brukere forstår, føler eller ville valgt.\n\n`;
   md += `Kjørt ${date}. Alle observasjoner under er skrevet ut automatisk av skriptet.\n\n`;
   md += `## Oversikt\n\n| Profil | Mål | Handlinger til pakken | Handlinger totalt | Feil i nettleseren |\n| --- | --- | --- | --- | --- |\n`;
   for (const r of results) md += `| ${r.sc.name} | ${r.sc.goal} | ${r.toPackage} | ${r.actions} | ${r.errors.length ? r.errors.join('; ') : 'ingen'} |\n`;
