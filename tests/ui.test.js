@@ -60,6 +60,22 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.deepEqual(p.errors, []);
   });
 
+  await t.test('«Usikker, eller noe annet?» går til en selger, og Tilbake går dit kunden kom fra', async () => {
+    const p = await open(browser, '#/');
+    await p.click('[data-act=start]'); await onPage(p, /Hva skal du bruke/);
+    await p.click('[data-act=ask-other]'); await onPage(p, /Spør en selger/);
+    await p.click('main .back'); await onPage(p, /Hva skal du bruke/);
+    await p.click('[data-act=use][data-v=pod]'); await onPage(p, /Hvor mye vet du/);
+    await p.click('[data-act=exp][data-v=litt]'); await onPage(p, /Har du noe/);
+    await p.click('text=Jeg har ingenting av dette'); await onPage(p, /Hvor mye vil du/);
+    await p.click('[data-act=nobudget]'); await onPage(p, /pakker for podkast/);
+    await p.click('.lv-seller a'); await onPage(p, /Spør en selger/);
+    await p.click('main .back'); await onPage(p, /pakker for podkast/);
+    await p.goBack(); await onPage(p, /Spør en selger/);
+    await p.goBack(); await onPage(p, /pakker for podkast/);
+    await p.goBack(); await onPage(p, /Hvor mye vil du/);
+  });
+
   await t.test('budsjett under den rimeligste pakken viser likevel pakker og en vei videre', async () => {
     const p = await open(browser, '#/veiviser/1');
     await p.click('[data-act=use][data-v=live]');

@@ -113,7 +113,7 @@
   };
 
   const USES = {
-    stream: { key: 'stream', n: 'Streaming og gaming', short: 'Streaming', d: 'God lyd til stream, Discord og video', icon: 'mic-broadcast',
+    stream: { key: 'stream', n: 'Streaming og gaming', short: 'Streaming', d: 'Stemmen din klar og tydelig på stream og i spill', icon: 'mic-broadcast',
       levels: [
         { n: 'Start', d: 'Enkelt, uten lydkort', items: { usbmic: 1, arm: 1, pop: 1, hp: 1 },
           key: 'USB-mikrofon rett i PC-en. Ingen ekstra bokser å forstå.' },
@@ -122,7 +122,7 @@
         { n: 'Pluss', d: 'Kringkastingslyd, kamera og lys', items: { bcmic: 1, inamp: 1, iface2: 1, xlr3: 1, armhd: 1, hpst: 1, cam: 1, light: 1 },
           key: 'Samme type mikrofon som mange kjente streamere bruker, pluss bilde og lys.' } ],
       remember: [['USB-kabel følger med lydkort og USB-mikrofon', 'incl'], ['Ekstra XLR-kabel som reserve', 'xlr3'], ['LED-lys gir bedre bilde enn et dyrere kamera', 'light']] },
-    pod: { key: 'pod', n: 'Podkast', short: 'Podkast', d: 'Samtaler med to til fire personer', icon: 'podmixer',
+    pod: { key: 'pod', n: 'Podkast', short: 'Podkast', d: 'To til fire personer som snakker sammen', icon: 'podmixer',
       levels: [
         { n: 'Start', d: 'To personer, bordstativ', items: { dynmic: 2, iface2: 1, xlr3: 2, desk: 2, hp: 2, hpamp: 1 },
           key: 'Det minste som trengs for at to personer skal høre hverandre og bli tatt opp hver for seg.' },
@@ -131,7 +131,7 @@
         { n: 'Pluss', d: 'Fire personer, podkastmikser', items: { dynmic: 4, podmix: 1, xlr3: 4, arm: 4, hp: 4 },
           key: 'Plass til gjester, og hver deltaker får sin egen volumknapp.' } ],
       remember: [['Hver mikrofon trenger sin egen XLR-kabel', 'incl'], ['Popfilter til hver mikrofon', 'pop'], ['PC eller Mac å ta opp på', 'info']] },
-    studio: { key: 'studio', n: 'Hjemmestudio', short: 'Hjemmestudio', d: 'Spille inn sang, gitar og egne låter', icon: 'mic-condenser',
+    studio: { key: 'studio', n: 'Hjemmestudio', short: 'Hjemmestudio', d: 'Spill inn sang og instrumenter hjemme', icon: 'mic-condenser',
       levels: [
         { n: 'Start', d: 'Sang og gitar med hodetelefoner', items: { iface2: 1, condmic: 1, xlr3: 1, micst: 1, pop: 1, hp: 1, jack3: 1 },
           key: 'Sang og gitar samtidig, med to innganger på lydkortet.' },
@@ -140,7 +140,7 @@
         { n: 'Pluss', d: 'Fire innganger og større monitorer', items: { iface4: 1, condmic: 1, dynmic: 1, xlr3: 2, micst: 2, pop: 1, hpst: 1, jack3: 1, mon8: 1, moncab: 1, shield: 1 },
           key: 'To mikrofoner samtidig, for eksempel sang og gitarforsterker.' } ],
       remember: [['Opptaksprogram følger ofte med lydkortet, spør oss om modellen', 'info'], ['Refleksjonsskjerm hvis rommet har mye ekko', 'shield'], ['Ekstra instrumentkabel som reserve', 'jack3']] },
-    live: { key: 'live', n: 'Band og arrangement', short: 'Band og arrangement', d: 'Lyd til band, kor, taler og fest', icon: 'pa',
+    live: { key: 'live', n: 'Band og arrangement', short: 'Band og arrangement', d: 'Lyd i et lokale med publikum', icon: 'pa',
       levels: [
         { n: 'Start', d: 'Tale og sang, opptil ca. 80 personer', items: { pa10: 2, mix6: 1, vocmic: 2, xlr6: 2, micst: 2, spkst: 2, spkcab: 2 },
           key: 'To mikrofoner og to høyttalere, nok til taler, allsang og et lite arrangement.' },
@@ -149,7 +149,7 @@
         { n: 'Pluss', d: 'Med subwoofer og scenemonitorer', items: { pa12: 2, sub: 1, mix12: 1, vocmic: 4, xlr6: 6, micst: 4, spkst: 2, spkcab: 2, di: 2, smon: 2 },
           key: 'Bassen får trøkk, og bandet hører seg selv på scenen.' } ],
       remember: [['Strømkabler følger med høyttalerne', 'incl'], ['Ekstra XLR-kabel som reserve', 'xlr6'], ['Skjøteledning og gaffatape til scenen', 'info']] },
-    dj: { key: 'dj', n: 'DJ', short: 'DJ', d: 'Spille musikk hjemme, på fest og arrangement', icon: 'dj',
+    dj: { key: 'dj', n: 'DJ', short: 'DJ', d: 'Spill musikk for andre fra PC-en', icon: 'dj',
       levels: [
         { n: 'Start', d: 'Øve hjemme', items: { djctrl: 1, pcspk: 1, rcacab: 1, hp: 1 },
           key: 'Alt du trenger for å lære å mikse hjemme.' },
