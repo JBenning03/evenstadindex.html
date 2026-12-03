@@ -150,9 +150,6 @@
         </figure>
       </div>
     </section>
-    <section class="uses-strip" aria-label="Pakker for">
-      ${Object.values(USES).map(u => `<span class="use-chip"><span class="ico cat-${USE_CAT[u.key]}">${icon(u.icon, 30)}</span>${esc(u.short)}</span>`).join('')}
-    </section>
     <section class="how">
       <h2>Slik fungerer det</h2>
       <ol class="steps">
@@ -175,6 +172,11 @@
 
   /* ---------- veiviseren ---------- */
   function wizard(m) {
+    const body = wizardStep(m);
+    if (body == null) return null;
+    return `<div class="wz-wrap"><div class="wz-main">${body}</div>${previewHTML()}</div>`;
+  }
+  function wizardStep(m) {
     const step = +m[1];
     if (step > 1 && !S.use) return go('#/veiviser/1');
     if (step > 2 && !S.exp) return go('#/veiviser/2');
@@ -228,6 +230,27 @@
       <div class="wz-nav"><a href="#/veiviser/3" class="back">Tilbake</a>
         <span class="wz-nav-r"><button type="button" class="btn link" data-act="nobudget">Vis pakkene uten budsjett</button>
         <button type="button" class="btn primary" data-act="toProposals" ${S.budget == null ? 'disabled' : ''}>Vis pakkene</button></span></div></section>`;
+  }
+  // «Pakken din så langt»: forhåndsvisning som fylles mens kunden svarer (som i de beste konfiguratorene).
+  function previewHTML() {
+    if (!S.use) return `<aside class="preview" id="preview" aria-label="Pakken din så langt"><h2>Pakken din så langt</h2>
+      <p class="pv-empty">Velg hva du skal bruke utstyret til, så bygger vi pakken her mens du svarer.</p>
+      <ul class="pv-list">${['mic', 'interface', 'cable-xlr', 'headphones'].map(k => `<li class="pv-own">${ico(k, 30)}<span>Sjekkes mot hverandre</span></li>`).join('')}</ul></aside>`;
+    const use = USES[S.use], pr = R.proposals(S.use, S.owned, S.budget);
+    const p = pr.all.find(x => x.i === pr.recommended);
+    const del = R.delivery(p.lines, new Date());
+    const items = p.lines.filter(l => !l.owned), owned = p.lines.filter(l => l.owned);
+    const checks = R.evaluate(p.lines, { use: S.use, owned: S.owned }).filter(f => f.level === 'kontroller').length;
+    const shown = items.slice(0, 6);
+    return `<aside class="preview" id="preview" aria-label="Pakken din så langt" aria-live="polite"><h2>Pakken din så langt</h2>
+      <div class="pv-use"><span class="ico">${icon(use.icon, 34)}</span><div><strong>${esc(use.n)}</strong><span>${S.budget == null ? 'Vårt forslag' : 'Innenfor ' + kr(S.budget)}: ${esc(p.name)}</span></div></div>
+      <p class="pv-price">${kr(p.total)}</p>
+      <p class="pv-sub">${R.itemCount(p.lines)} deler, levering ${dateText(del.date)}</p>
+      <ul class="pv-list">${shown.map(l => `<li>${ico(P(l.id).kind, 30)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span></li>`).join('')}
+        ${items.length > shown.length ? `<li><span class="muted">og ${items.length - shown.length} til</span></li>` : ''}
+        ${owned.map(l => `<li class="pv-own">${ico(P(l.id).kind, 30)}<span>${esc(P(l.id).n)}</span><em>har fra før</em></li>`).join('')}</ul>
+      ${checks ? `<p class="pv-note">${led('warn')}${checks} ${plural(checks, 'ting', 'ting')} sjekkes av en selger før du betaler.</p>` : `<p class="pv-note">${led('ok')}Delene er sjekket mot hverandre.</p>`}
+    </aside>`;
   }
   function budgetHint(pr, b) {
     if (b == null) return 'Flytt glidebryteren, eller se alle pakkene uten budsjett.';
@@ -415,7 +438,7 @@
         </div>
         <aside class="pk-sum" aria-label="Oppsummering">
           <div class="sum-total"><span>Totalt</span><strong>${kr(total)}</strong></div>
-          <p class="muted">${R.itemCount(lines)} deler. 14 dagers angrerett.</p>
+          <p class="muted">${R.itemCount(lines)} deler. 14 dagers angrerett. <button type="button" class="btn link" data-act="savepkg" data-fid="savepkg">Lagre pakken på e-post</button></p>
           <div class="sum-del"><strong>Levering ${dateText(del.date)}</strong><span>${del.fromSupplier ? 'Én eller flere deler sendes fra leverandør, så hele pakken kommer samlet.' : 'Alt er på lager i Grimstad.'}</span></div>
           <p class="sum-st st-${st}">${led(STATUS[st].led)}<span>${st === 'ok' ? 'Pakkesjekken har kontrollert at alle delene passer sammen.' : st === 'kontroller' ? 'Utstyret du har fra før, må sjekkes av en selger. Det er gratis, og du får svar på e-post.' : 'Pakken mangler noe for å kunne kobles sammen. Se punktene til venstre.'}</span></p>
           ${st === 'ok' ? `<a class="btn primary wide" href="#/kasse" data-act="checkout">Gå til kassen</a><a class="btn secondary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger først</a>`
@@ -570,23 +593,93 @@
   const RSTAT = { ny: 'Ny', arbeid: 'Under arbeid', venter: 'Venter på kunde', tilbud: 'Tilbud sendt', godtatt: 'Godtatt', bestilt: 'Bestilt' };
   function reqFindings(r) { return r.work.length ? R.evaluate(r.work, { use: r.use, owned: r.owned, resolved: r.resolved }) : []; }
   function reqOpen(r) { return reqFindings(r).filter(f => !f.resolved && (f.level === 'feil' || f.level === 'kontroller')); }
+  /* ---------- selgerens arbeidsliste ----------
+   * Forespørsler og bestillinger samlet som saker. Hver sak har neste handling og frist, og det som haster mest, står øverst.
+   * Søket finner kunder på navn, e-post, ordrenummer, produkt og tekst. Tasten / hopper til søkefeltet. */
+  const H = 3600e3;
+  const CTRL_NOUN = { R5: 'kundens mikrofon', R13: 'kundens lydkort eller mikser', R14: 'kundens høyttalere' };
+  function cases() {
+    const reqs = S.requests.map(r => {
+      const open = reqOpen(r); let next, done = false, wait = false;
+      if (r.status === 'venter') { next = 'Venter på svar fra kunden'; wait = true; }
+      else if (r.status === 'tilbud') { next = 'Venter på at kunden godtar'; wait = true; }
+      else if (r.status === 'godtatt' || r.status === 'bestilt') { next = 'Ferdig'; done = true; }
+      else if (r.other && !r.work.length) next = 'Sett sammen en pakke';
+      else if (open.some(f => f.level === 'kontroller')) next = 'Kontroller ' + (CTRL_NOUN[open.find(f => f.level === 'kontroller').rule] || 'utstyret');
+      else if (open.length) next = 'Rett pakken';
+      else next = 'Send tilbud';
+      return { kind: 'req', id: r.id, href: '#/selger/' + r.id, name: r.name, email: r.email, created: r.received, status: r.status, statusText: RSTAT[r.status],
+        next, done, wait, due: new Date(+r.received + 24 * H), amount: R.total(r.work), isNew: r.status === 'ny',
+        what: r.other ? 'Fritekst, ingen pakke' : USES[r.use].short + ', ' + USES[r.use].levels[r.level].n,
+        text: [r.question, ...r.work.map(l => P(l.id).n)].join(' ') };
+    });
+    const ords = S.orders.map(o => {
+      const open = orderOpen(o); let next, done = false, wait = false;
+      if (o.status === 'sendt' || o.status === 'klar') { next = 'Ferdig'; done = true; }
+      else if (o.status === 'venter') { next = 'Venter på svar fra kunden'; wait = true; }
+      else if (open.length) next = 'Kontroller ' + (CTRL_NOUN[open[0].rule] || 'utstyret') + ' før plukking';
+      else if (o.status === 'plukket') next = o.ship === 'butikk' ? 'Gjør klar til henting' : 'Send pakken';
+      else next = 'Plukk pakken';
+      return { kind: 'ord', id: o.id, href: '#/selger/ordre/' + o.id, name: o.name, email: o.email, created: o.created, status: o.status, statusText: OSTAT[o.status],
+        next, done, wait, due: new Date(+o.created + 24 * H), amount: o.total, isNew: o.status === 'ny',
+        what: o.id + ', ' + USES[o.use].short + ', ' + USES[o.use].levels[o.level].n, text: o.lines.map(l => P(l.id).n).join(' ') };
+    });
+    return [...reqs, ...ords];
+  }
+  const VIEWS = [
+    ['handling', 'Krever handling', c => !c.done && !c.wait],
+    ['nye', 'Nye', c => c.isNew],
+    ['venter', 'Venter på kunde', c => c.wait],
+    ['foresporsler', 'Forespørsler', c => c.kind === 'req' && !c.done],
+    ['ordre', 'Bestillinger', c => c.kind === 'ord' && !c.done],
+    ['ferdig', 'Ferdige', c => c.done],
+    ['alle', 'Alle saker', () => true],
+  ];
+  function slaHTML(c) {
+    if (c.done || c.wait) return '<span class="sla calm">–</span>';
+    const rem = c.due - Date.now(), h = Math.round(Math.abs(rem) / H);
+    if (rem < 0) return `<span class="sla late">${led('bad')}Over fristen${h ? ' med ' + h + ' t' : ''}</span>`;
+    if (rem < 4 * H) return `<span class="sla soon">${led('warn')}${h < 1 ? 'Under 1 t' : h + ' t'} igjen</span>`;
+    return `<span class="sla calm">${h} t igjen</span>`;
+  }
+  const hl = (t, q) => { const e = esc(t); if (!q) return e; const i = e.toLowerCase().indexOf(esc(q).toLowerCase()); return i < 0 ? e : e.slice(0, i) + '<mark>' + e.slice(i, i + esc(q).length) + '</mark>' + e.slice(i + esc(q).length); };
+  function caseRows() {
+    const view = VIEWS.find(v => v.id === S.wsView) || VIEWS.find(v => v[0] === (S.wsView || 'handling')) || VIEWS[0];
+    const q = (S.wsQ || '').trim().toLowerCase();
+    let list = cases().filter(view[2]);
+    if (q) list = cases().filter(c => [c.name, c.email, c.id, c.what, c.text, c.next].join(' ').toLowerCase().includes(q));
+    list.sort(view[0] === 'handling' && !q ? (a, b) => a.due - b.due : (a, b) => b.created - a.created);
+    if (!list.length) return `<tr><td colspan="5" class="empty">${q ? `Ingen saker passer «${esc(S.wsQ)}». Søk på navn, e-post, ordrenummer eller produkt.` : 'Ingen saker her. Godt jobbet.'}</td></tr>`;
+    return list.map(c => `<tr class="${c.isNew ? 'new' : ''}" data-href="${c.href}">
+      <td class="who"><a href="${c.href}">${hl(c.name, q)}</a><small>${hl(c.email, q)}</small></td>
+      <td><span class="kind">${c.kind === 'req' ? 'Forespørsel' : 'Bestilling'}</span><br><small class="muted">${hl(c.what, q)}</small></td>
+      <td class="next">${esc(c.next)}<small>${esc(c.statusText)}, ${ago(c.created)}</small></td>
+      <td>${slaHTML(c)}</td><td class="num">${c.amount ? kr(c.amount) : '–'}</td></tr>`).join('');
+  }
   function sellerInbox() {
-    const tab = S.tab || 'alle';
-    const list = S.requests.filter(r => tab === 'alle' || r.status === tab);
-    return `<section class="seller">
-      ${sellerNav('req')}
-      <h1 tabindex="-1">Forespørsler</h1>
-      <p class="muted">Pakker kundene vil ha sjekket. Pakkesjekken har kontrollert det den kan, og merket det du må se på.</p>
-      <div class="tabs" role="group" aria-label="Filtrer på status">${['alle', ...Object.keys(RSTAT)].map(k => { const n = k === 'alle' ? S.requests.length : S.requests.filter(r => r.status === k).length; return `<button type="button" data-act="tab" data-v="${k}" aria-pressed="${tab === k}" data-fid="tab-${k}">${k === 'alle' ? 'Alle' : RSTAT[k]} <span>${n}</span></button>`; }).join('')}</div>
-      <table class="inbox"><thead><tr><th scope="col">Kunde</th><th scope="col">Gjelder</th><th scope="col">Må sjekkes</th><th scope="col">Status</th><th scope="col">Mottatt</th></tr></thead>
-      <tbody>${list.map(r => {
-        const open = reqOpen(r);
-        return `<tr class="${r.status === 'ny' ? 'new' : ''}"><td><a href="#/selger/${r.id}">${esc(r.name)}</a>${r.fromYou ? ' <span class="tag">Din forespørsel</span>' : ''}</td>
-          <td>${r.other ? 'Fritekst, ingen pakke' : esc(USES[r.use].short) + ', ' + esc(USES[r.use].levels[r.level].n)}</td>
-          <td>${r.other && !r.work.length ? `${led('warn')}Må settes sammen` : open.length ? `${led(open.some(f => f.level === 'feil') ? 'bad' : 'warn')}${open.length} ${plural(open.length, 'punkt', 'punkter')}` : `${led('ok')}Ingenting`}</td>
-          <td><span class="rs rs-${r.status}">${RSTAT[r.status]}</span></td><td>${ago(r.received)}</td></tr>`;
-      }).join('') || `<tr><td colspan="5" class="empty">Ingen forespørsler med denne statusen.</td></tr>`}</tbody></table>
-    </section>`;
+    const all = cases(), act = all.filter(VIEWS[0][2]);
+    const late = act.filter(c => c.due < Date.now()).length;
+    const cur = S.wsView || 'handling';
+    return `<section class="seller ws">
+      <nav class="ws-nav" aria-label="Visninger"><h2>Visninger</h2>${VIEWS.map(([id, n, f]) => { const k = all.filter(f).length; return `<button type="button" data-act="wsview" data-v="${id}" aria-pressed="${cur === id}" class="${id === 'handling' && late ? 'hot' : ''}" data-fid="wsv-${id}">${n}<span>${k}</span></button>`; }).join('')}
+        <button type="button" data-act="wsmail" data-fid="wsv-mail">E-post til kunder<span>${S.mails.length}</span></button></nav>
+      <div class="ws-main">
+        <div class="ws-head"><h1 tabindex="-1">${esc((VIEWS.find(v => v[0] === cur) || VIEWS[0])[1])}</h1>
+          <label class="ws-search"><span class="sr-only">Søk i saker</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="wsq" data-act="wsq" value="${esc(S.wsQ || '')}" placeholder="Søk på kunde, e-post, ordrenr. eller produkt" autocomplete="off"><kbd aria-hidden="true">/</kbd></label></div>
+        <div class="ws-sum"><div><strong>${act.length}</strong><span>krever handling</span></div><div><strong>${late}</strong><span>over fristen (én arbeidsdag)</span></div><div><strong>${kr(all.filter(c => !c.done).reduce((a, c) => a + c.amount, 0))}</strong><span>i arbeid</span></div></div>
+        <table class="inbox"><thead><tr><th scope="col">Kunde</th><th scope="col">Gjelder</th><th scope="col">Neste handling</th><th scope="col">Frist</th><th scope="col" class="num">Verdi</th></tr></thead>
+        <tbody id="caselist">${caseRows()}</tbody></table>
+      </div></section>`;
+  }
+  function historyHTML(email, curId) {
+    const ev = [...cases().filter(c => c.email === email).map(c => ({ at: c.created, html: c.id === curId ? `<span class="cur">${esc(c.kind === 'req' ? 'Forespørsel' : c.what)} (denne)</span>` : `<a href="${c.href}">${esc(c.kind === 'req' ? 'Forespørsel: ' + c.what : c.what)}</a>` })),
+      ...S.mails.filter(m => m.to === email).map(m => ({ at: m.at, html: `<a href="#/epost/${m.id}">E-post: ${esc(mailContent(m).subject)}</a>` }))].sort((a, b) => b.at - a.at);
+    return `<h3 class="sd-sub" style="margin-top:18px">Kundehistorikk</h3><ul class="hist">${ev.map(e => `<li><time>${ago(e.at)}</time><span>${e.html}</span></li>`).join('')}</ul>`;
+  }
+  function nextActHTML(id) {
+    const c = cases().find(x => x.id === id);
+    return c && !c.done ? `<div class="next-act">${led(c.wait ? 'off' : 'warn')}<div><span>Neste handling</span><strong>${esc(c.next)}</strong></div></div>` : '';
   }
 
   function sellerOptions(f, r) {
@@ -641,8 +734,9 @@
     const del = w.length ? R.delivery(w, new Date()) : null;
     return `<section class="seller sd">
       ${sellerNav('req')}
-      <p><a href="#/selger" class="back">Alle forespørsler</a></p>
+      <p><a href="#/selger" class="back">Arbeidslisten</a></p>
       <div class="sd-head"><h1 tabindex="-1">${esc(r.name)}</h1><span class="rs rs-${r.status}">${RSTAT[r.status]}</span></div>
+      ${nextActHTML(r.id)}
       <div class="sd-grid">
         <section class="panel sd-need" aria-labelledby="sdn"><h2 id="sdn">Kunden</h2>
           <dl>
@@ -653,6 +747,7 @@
             <dt>E-post</dt><dd>${esc(r.email)}</dd>
           </dl>
           ${r.question ? `<blockquote>${esc(r.question)}</blockquote>` : ''}
+          ${historyHTML(r.email, r.id)}
         </section>
         <section class="panel sd-pkg" aria-labelledby="sdp"><h2 id="sdp">Pakken</h2>
           ${!w.length ? `<div class="sd-empty"><p>Kunden har ikke valgt en pakke. Start fra en pakkemal og tilpass den.</p>
@@ -711,34 +806,13 @@
   }
 
   /* ---------- selgerens navigasjon ---------- */
-  function sellerNav(active) {
-    const nr = S.requests.filter(r => r.status === 'ny').length, no = S.orders.filter(o => o.status === 'ny').length;
-    const sent = S.mails.length;
-    return `<nav class="subnav" aria-label="Selgervisning">
-      <a href="#/selger" ${active === 'req' ? 'aria-current="page"' : ''}>Forespørsler${nr ? ` <span class="badge">${nr} ${plural(nr, 'ny', 'nye')}</span>` : ''}</a>
-      <a href="#/selger/ordre" ${active === 'ord' ? 'aria-current="page"' : ''}>Bestillinger${no ? ` <span class="badge">${no} ${plural(no, 'ny', 'nye')}</span>` : ''}</a>
-      <a href="#/epost">E-post til kunder <span class="cnt">${sent}</span></a>
-    </nav>`;
-  }
+  function sellerNav() { return ''; }
 
   /* ---------- bestillinger hos selgeren ---------- */
   const OSTAT = { ny: 'Ny', venter: 'Venter på kunde', plukket: 'Plukket', sendt: 'Sendt', klar: 'Klar til henting' };
   const orderFindings = o => R.evaluate(o.lines, { use: o.use, owned: o.owned, resolved: o.resolved || {} });
   const orderOpen = o => orderFindings(o).filter(f => !f.resolved && (f.level === 'feil' || f.level === 'kontroller'));
-  function sellerOrders() {
-    const list = S.orders;
-    return `<section class="seller">
-      ${sellerNav('ord')}
-      <h1 tabindex="-1">Bestillinger</h1>
-      <p class="muted">Pakker kundene har kjøpt. Har kunden kjøpt uten at utstyret fra før er kontrollert, er bestillingen merket, og den kan ikke sendes før det er avklart.</p>
-      ${list.length ? `<table class="inbox"><thead><tr><th scope="col">Ordre</th><th scope="col">Kunde</th><th scope="col">Pakke</th><th scope="col">Må sjekkes</th><th scope="col">Status</th><th scope="col" class="num">Sum</th></tr></thead>
-      <tbody>${list.map(o => { const open = orderOpen(o); return `<tr class="${o.status === 'ny' ? 'new' : ''}"><td><a href="#/selger/ordre/${o.id}">${o.id}</a></td><td>${esc(o.name)}<br><small class="muted">${ago(o.created)}</small></td>
-        <td>${esc(USES[o.use].short)}, ${esc(USES[o.use].levels[o.level].n)}<br><small class="muted">${o.ship === 'butikk' ? 'Hentes i butikken' : 'Hjemlevering'} ${dateText(o.date)}</small></td>
-        <td>${open.length ? `${led(open.some(f => f.level === 'feil') ? 'bad' : 'warn')}${open.length} ${plural(open.length, 'punkt', 'punkter')}` : `${led('ok')}Ingenting`}</td>
-        <td><span class="rs rs-${o.status}">${OSTAT[o.status]}</span></td><td class="num">${kr(o.total)}</td></tr>`; }).join('')}</tbody></table>`
-        : `<div class="empty-state"><p><strong>Ingen bestillinger ennå.</strong> Når en kunde fullfører et kjøp i kundevisningen, dukker bestillingen opp her med en gang, også i en annen fane.</p><a class="btn secondary" href="#/veiviser/1">Gå til kundevisningen og kjøp en pakke</a></div>`}
-    </section>`;
-  }
+  function sellerOrders() { S.wsView = 'ordre'; return sellerInbox(); }
   function sellerOrder(m) {
     const o = S.orders.find(x => x.id === m[1]);
     if (!o) return go('#/selger/ordre');
@@ -749,8 +823,9 @@
     const next = o.status === 'ny' || o.status === 'venter' ? 'plukk' : o.status === 'plukket' ? (o.ship === 'butikk' ? 'klar' : 'send') : null;
     return `<section class="seller sd">
       ${sellerNav('ord')}
-      <p><a href="#/selger/ordre" class="back">Alle bestillinger</a></p>
+      <p><a href="#/selger" class="back">Arbeidslisten</a></p>
       <div class="sd-head"><h1 tabindex="-1">${o.id}: ${esc(o.name)}</h1><span class="rs rs-${o.status}">${OSTAT[o.status]}</span></div>
+      ${nextActHTML(o.id)}
       <div class="sd-grid ord">
         <section class="panel sd-need" aria-labelledby="odn"><h2 id="odn">Kunden</h2>
           <dl>
@@ -760,7 +835,8 @@
             <dt>E-post</dt><dd>${esc(o.email)}</dd>
             <dt>Bestilt</dt><dd>${ago(o.created)}${o.fromRequest ? ', etter tilbud fra selger' : ''}</dd>
           </dl>
-          ${o.log && o.log.length ? `<h3 class="sd-sub">Logg</h3><ul class="olog">${o.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${o.log && o.log.length ? `<h3 class="sd-sub" style="margin-top:18px">Logg</h3><ul class="olog">${o.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${historyHTML(o.email, o.id)}
         </section>
         <section class="panel sd-pkg" aria-labelledby="odp"><h2 id="odp">Pakken</h2>
           ${ctrl.length ? `<h3 class="sd-sub">Må sjekkes før pakken sendes</h3><ul class="findings">${ctrl.map(f => `<li class="fd fd-${f.level}${f.resolved ? ' resolved' : ''}">${led(f.resolved ? 'ok' : f.level === 'feil' ? 'bad' : 'warn')}<div>
@@ -801,6 +877,7 @@
       case 'sendt': return { subject: `Pakken din er sendt (${m.ref})`, body: o ? `<p>Hei ${esc(first)}!</p><p>Pakken din er på vei og kommer <strong>${dateText(o.date)}</strong>. Sporingslenken kommer fra fraktselskapet.</p><p>Koblingsskjemaet ligger i ordrebekreftelsen hvis du trenger det når du pakker ut.</p>` : '' };
       case 'klar': return { subject: `Pakken er klar til henting (${m.ref})`, body: o ? `<p>Hei ${esc(first)}!</p><p>Pakken din er klar i butikken i Industriveien 4 i Grimstad. Ta med ordrenummeret <strong>${o.id}</strong>.</p>` : '' };
       case 'kontakt': return { subject: 'Vi vil sjekke utstyret ditt før vi sender', body: `<div class="pre">${esc(m.text || '')}</div>` };
+      case 'lagret': return { subject: 'Pakken din er lagret', body: `<p>Her er pakken du satte sammen: <strong>${esc(USES[m.use].short)}, ${esc(USES[m.use].levels[m.level].n)}</strong>, ${kr(m.total)}.</p><p>Lenken åpner akkurat denne pakken igjen, med utstyret du har fra før trukket fra.</p><p><a class="btn primary" href="${esc(m.link)}">Åpne pakken</a></p><p class="muted">Prisene kan ha endret seg når du åpner den igjen.</p>` };
       default: return { subject: '', body: '' };
     }
   }
@@ -874,7 +951,7 @@
         question: 'Vi skal ha julebord og quiz i grendehuset for rundt 100 personer. Kan vi bruke høyttalerne som står der?' }),
       mk({ id: 'sander', name: 'Sander Lie', email: 'sander@eksempel.no', received: minus(130), status: 'ny', other: true, exp: 'litt', budget: 8000,
         question: 'Vil ta opp trommesettet mitt i garasjen. Har en bærbar PC og noen gamle hodetelefoner. Hva trenger jeg av mikrofoner og lydkort?' }),
-      mk({ id: 'amira', name: 'Amira Hassan', email: 'amira@eksempel.no', received: minus(60 * 20), status: 'arbeid', use: 'stream', level: 1, exp: 'nyb', owned: amiraOwned,
+      mk({ id: 'amira', name: 'Amira Hassan', email: 'amira@eksempel.no', received: minus(60 * 26), status: 'arbeid', use: 'stream', level: 1, exp: 'nyb', owned: amiraOwned,
         notes: { xlrmic: 'kringkastingsmikrofon jeg fikk av en venn' }, budget: 4000, lines: R.buildPackage('stream', 1, amiraOwned), question: '' }),
       Object.assign(mk({ id: 'martin', name: 'Martin Strand', email: 'martin@eksempel.no', received: minus(60 * 50), status: 'tilbud', use: 'studio', level: 1, owned: new Set(['pc']), budget: 11000, lines: martin }), { reply: 'Hei Martin!\n\nTakk for forespørselen. Jeg har sett over pakken din, og alt passer sammen.\n\nHilsen Ida i butikken' }),
       mk({ id: 'eva', name: 'Eva Nilsen', email: 'eva@eksempel.no', received: minus(60 * 75), status: 'bestilt', use: 'pod', level: 0, owned: new Set(['pc']), budget: 8000, lines: eva }),
@@ -1078,6 +1155,22 @@
     gloss(el) { openGloss(el); },
     undo() { if (S.undo) { const u = S.undo; S.undo = null; toastEl.hidden = true; u(); } },
     tab(el) { S.tab = el.dataset.v; render(); },
+    wsview(el) { S.wsView = el.dataset.v; S.wsQ = ''; if (location.hash !== '#/selger') { location.hash = '#/selger'; } else render(); },
+    wsmail() { go('#/epost'); },
+    savepkg() {
+      const d = S.draft || {};
+      confirmDialog(`<h2 id="dlg-h">Lagre pakken</h2><p>Vi sender deg en lenke, så kan du åpne akkurat denne pakken igjen senere, også på en annen enhet.</p>
+        <div class="field"><label for="save-mail">E-post</label><input id="save-mail" type="email" autocomplete="email" value="${esc(d.email || '')}"></div>
+        <div class="dlg-acts"><button type="button" class="btn primary" data-dlg="send">Send lenken</button><button type="button" class="btn ghost" data-dlg="no">Avbryt</button></div>`, a => {
+        const v = ($('#save-mail') || {}).value || '';
+        if (a !== 'send') return;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())) { toast('Skriv en gyldig e-postadresse for å lagre pakken.'); return; }
+        S.draft = Object.assign({}, S.draft, { email: v.trim() });
+        mail('lagret', v.trim(), null, { link: `#/pakke/${S.use}/${S.level}?har=${[...S.owned].join(',')}`, use: S.use, level: S.level, total: R.total(S.lines) });
+        track('lagre_pakke', { item_list_name: S.use }); render(); toast('Lenken er sendt. Se den i demo-innboksen.');
+      });
+      setTimeout(() => { const i = $('#save-mail'); if (i) i.focus(); }, 30);
+    },
     resetdemo() {
       confirmDialog(`<h2 id="dlg-h">Nullstille demoen?</h2><p>Alle forespørsler, bestillinger og e-poster du har laget, slettes fra denne nettleseren, og eksempeldataene legges inn på nytt.</p><div class="dlg-acts"><button type="button" class="btn primary" data-dlg="yes">Nullstill</button><button type="button" class="btn ghost" data-dlg="no" autofocus>Avbryt</button></div>`,
         a => { if (a === 'yes') { resetDemo(); saveAll(); go('#/'); toast('Demoen er nullstilt.'); } });
@@ -1140,6 +1233,8 @@
   };
 
   document.addEventListener('click', e => {
+    const row = e.target.closest('tr[data-href]');
+    if (row && !e.target.closest('a, button')) { go(row.dataset.href); return; }
     const el = e.target.closest('[data-act]');
     if (!el || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { if (glossBtn && !e.target.closest('#gloss')) closeGloss(); return; }
     const a = ACT[el.dataset.act];
@@ -1152,8 +1247,10 @@
   document.addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.act === 'note') S.notes[el.dataset.k] = el.value;
+    if (el.dataset.act === 'wsq') { S.wsQ = el.value; const tb = $('#caselist'); if (tb) tb.innerHTML = caseRows(); }
     if (el.dataset.act === 'reply') { const r = S.requests.find(x => x.id === el.dataset.id); r.reply = el.value; r.replyAuto = false; saveAll(); }
     if (el.dataset.act === 'budget') {
+      setTimeout(() => { const pv = $('#preview'); if (pv) pv.outerHTML = previewHTML(); }, 0);
       S.budget = +el.value; $('#budout').textContent = kr(S.budget);
       $('#budhint').textContent = budgetHint(R.proposals(S.use, S.owned, null), S.budget);
       const b = app.querySelector('[data-act="toProposals"]'); if (b) b.disabled = false;
@@ -1164,7 +1261,10 @@
     if (e.target.id === 'reqform') submitRequest(e.target);
     if (e.target.id === 'coform') submitCheckout(e.target);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && glossBtn) { const b = glossBtn; closeGloss(); b.focus(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && glossBtn) { const b = glossBtn; closeGloss(); b.focus(); }
+    if (e.key === '/' && $('#wsq') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#wsq').focus(); }
+  });
   window.addEventListener('hashchange', render);
   window.addEventListener('resize', closeGloss);
 

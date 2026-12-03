@@ -204,11 +204,11 @@ Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
    - *Observert:* Øverst på ordrebekreftelsen: **Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen.**
    - *Observert:* Synlig uten å rulle (skjermhøyde 900 px): **ja**
 13. (Selgeren) åpner bestillingen
-   - *Observert:* Bestillingen hos selgeren: **EM-49319: D5, status Ny**
+   - *Observert:* Bestillingen hos selgeren: **EM-49234: D5, status Ny**
 14. (Selgeren) merker pakken som plukket
 15. (Selgeren) sender pakken
 16. Åpner demo-innboksen
-   - *Observert:* E-poster til kunden: **Pakken din er sendt (EM-49319), Ordrebekreftelse EM-49319**
+   - *Observert:* E-poster til kunden: **Pakken din er sendt (EM-49234), Ordrebekreftelse EM-49234**
 
 ![D5, vil bli DJ: d5-ordre.png](d5-ordre.png)
 ![D5, vil bli DJ: d5-innboks.png](d5-innboks.png)

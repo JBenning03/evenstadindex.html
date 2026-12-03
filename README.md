@@ -26,6 +26,8 @@ Snarveier som er nyttige i demo og rapport:
 | `#/selger/ordre` | Bestillingene selgeren skal plukke og sende |
 | `#/selger/ordre/EM-48217` | Bestilling der kunden kjøpte uten at mikrofonen var kontrollert |
 | `#/epost` | Demo-innboksen med e-postene kundene får |
+
+I selgervisningen hopper tasten `/` til søket. Søk på navn, e-post, ordrenummer eller produkt.
 | `#/om` | Slik fungerer anbefalingene, reglene og målepunktene |
 
 ## Mappestruktur
