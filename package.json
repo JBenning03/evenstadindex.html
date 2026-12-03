@@ -1,0 +1,15 @@
+{
+  "name": "pakkegeneratoren",
+  "version": "1.0.0",
+  "description": "Studentprototype (IS-219, UiA, gruppe 21): pakkegenerator for lydutstyr med pakkesjekk og selgergodkjenning, laget for casen Evenstad Musikk.",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/rules.test.js",
+    "test:ui": "node --test tests/ui.test.js",
+    "test:all": "node --test tests/rules.test.js tests/ui.test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.0"
+  },
+  "license": "UNLICENSED"
+}

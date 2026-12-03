@@ -1,0 +1,971 @@
+/* Pakkegeneratoren – grensesnittet (Vanilla JS, ingen rammeverk).
+ * All logikk for kompatibilitet ligger i rules.js. Denne filen viser sidene og håndterer klikk.
+ * Prototype: ingenting lagres eller sendes. Alt ligger i minnet til siden lastes på nytt.
+ */
+(function () {
+  'use strict';
+  const { PRODUCTS, ALTERNATIVES, USES, OWN, EXP, GLOSS } = window.PGDATA;
+  const R = window.PG;
+  const icon = window.PGICONS.icon;
+  const $ = (s, el) => (el || document).querySelector(s);
+  const app = $('#app');
+
+  /* ---------- hjelpere ---------- */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const kr = n => Math.round(n).toLocaleString('nb-NO') + ' kr';
+  const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + kr(Math.abs(n));
+  const DAYS = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+  const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+  const dateText = d => `${DAYS[d.getDay()]} ${d.getDate()}. ${MONTHS[d.getMonth()]}`;
+  const lc = R.lc;
+  const short = n => n.replace(/\s*\(.*?\)/, '');
+  const P = id => R.product(id);
+  const plural = (n, one, many) => n === 1 ? one : many;
+  const ago = d => {
+    const m = Math.round((Date.now() - d) / 60000);
+    if (m < 1) return 'nå nettopp';
+    if (m < 60) return `for ${m} min siden`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `for ${h} ${plural(h, 'time', 'timer')} siden`;
+    const days = Math.round(h / 24);
+    return days === 1 ? 'i går' : `for ${days} dager siden`;
+  };
+
+  /* ---------- tilstand ---------- */
+  const OWN_FOR = {
+    stream: ['pc', 'hp', 'xlrmic', 'usbmic', 'iface', 'stand'], pod: ['pc', 'hp', 'xlrmic', 'iface', 'stand'],
+    studio: ['pc', 'hp', 'xlrmic', 'iface', 'spk', 'stand', 'instr'], live: ['xlrmic', 'iface', 'spk', 'stand', 'instr'], dj: ['pc', 'hp', 'spk'],
+  };
+  const S = {
+    use: null, exp: null, owned: new Set(), notes: {}, budget: null, level: null, lines: [], resolved: {},
+    open: null, remembered: new Set(), other: false, events: [], order: null, requests: [], lastRoute: '',
+  };
+  const ctx = () => ({ use: S.use, owned: S.owned, resolved: S.resolved });
+
+  /* ---------- målepunkter (GA4-hendelser) ---------- */
+  window.dataLayer = window.dataLayer || [];
+  function track(name, params) {
+    params = params || {};
+    S.events.push({ name, params, t: new Date() });
+    window.dataLayer.push(Object.assign({ event: name }, params));
+  }
+
+  /* ---------- ordliste ---------- */
+  const GL_KEYS = Object.keys(GLOSS).sort((a, b) => b.length - a.length);
+  function gl(text) {
+    let out = esc(text); const tokens = [];
+    GL_KEYS.forEach(k => {
+      const caseSensitive = k === k.toUpperCase();
+      const re = new RegExp(`(^|[^\\p{L}])(${k}\\p{L}*)`, caseSensitive ? 'u' : 'iu');
+      out = out.replace(re, (m, pre, word) => { tokens.push(`<button type="button" class="gl" data-act="gloss" data-term="${esc(k)}" aria-expanded="false">${word}</button>`); return pre + '\u0000' + (tokens.length - 1) + '\u0000'; });
+    });
+    return out.replace(/\u0000(\d+)\u0000/g, (m, i) => tokens[+i]);
+  }
+
+  /* ---------- felles byggeklosser ---------- */
+  const STATUS = {
+    ok: { t: 'Alt henger sammen', led: 'ok' },
+    kontroller: { t: 'Må kontrolleres av en selger', led: 'warn' },
+    advarsel: { t: 'Pakken mangler noe', led: 'warn' },
+    feil: { t: 'Pakken kan ikke kobles sammen', led: 'bad' },
+  };
+  const NODE_SR = { ok: 'sjekket', egen: 'ditt eget', mangler: 'mangler', kontroller: 'må kontrolleres', ekstern: 'ikke med i pakken' };
+  function led(kind) { return `<span class="led led-${kind}" aria-hidden="true"></span>`; }
+
+  function chainHTML(rows, opts) {
+    opts = opts || {};
+    return `<div class="chain${opts.demo ? ' chain-demo' : ''}">${rows.map((r, ri) => `
+      <div class="ch-row"><span class="ch-label">${esc(r.label)}</span>
+        <ol class="ch-nodes">${r.nodes.map((n, i) => {
+          const prev = r.nodes[i - 1];
+          const broken = prev && (prev.status === 'mangler' || n.status === 'mangler');
+
+          const st = n.status;
+          const fix = (st === 'mangler' || st === 'kontroller') && n.fix && !opts.readonly
+            ? `<button type="button" class="btn tiny ${st === 'mangler' ? 'danger' : 'ghost'}" data-act="fix" data-fix='${esc(JSON.stringify(n.fix))}' data-fid="chfix-${ri}-${i}" aria-label="Legg til ${kr(P(n.fix.id).p * (n.fix.q || 1))}: ${esc(lc(short(P(n.fix.id).n)))}"><span>Legg til</span> <small>${kr(P(n.fix.id).p * (n.fix.q || 1))}</small></button>` : '';
+          return `<li class="ch-node st-${st}${i ? ' has-in' : ''}${broken ? ' in-broken' : ''}" style="--i:${(ri * 5) + i}">
+            <span class="ch-ill">${icon(n.kind || (n.key ? P(n.key.split('#')[0]).kind : 'interface'), 34)}${led(st === 'ok' || st === 'egen' ? 'ok' : st === 'kontroller' ? 'warn' : st === 'mangler' ? 'bad' : 'off')}</span>
+            <span class="ch-name">${esc(n.label)}${n.q > 1 ? ` <span class="ch-q">× ${n.q}</span>` : ''}</span>
+            <span class="ch-sub">${esc(st === 'egen' && n.status === 'egen' && n.name && !/^Din|^Ditt|^Dine/.test(n.name) ? 'Din: ' + lc(n.name) : n.name)}</span>
+            <span class="sr-only">, ${NODE_SR[st] || ''}</span>${fix}</li>`;
+        }).join('')}</ol></div>`).join('')}</div>`;
+  }
+
+  function progress(step) {
+    const names = ['Bruk', 'Erfaring', 'Utstyr du har', 'Budsjett'];
+    return `<ol class="progress" aria-label="Steg ${step} av 4">${names.map((n, i) => `<li class="${i + 1 < step ? 'done' : ''}${i + 1 === step ? ' now' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}>${i + 1 < step ? `<a href="#/veiviser/${i + 1}">${n}</a>` : `<span>${n}</span>`}</li>`).join('')}</ol>`;
+  }
+
+  /* ---------- forsiden ---------- */
+  function home() {
+    track('view_promotion', { promotion_name: 'pakkegenerator', creative_slot: 'forside' });
+    const demoOwned = new Set(['pc']);
+    const demo = R.chain(R.buildPackage('stream', 1, demoOwned), { use: 'stream', owned: demoOwned });
+    return `
+    <section class="hero">
+      <div class="hero-text">
+        <h1 tabindex="-1">Lydutstyr som passer sammen fra første dag</h1>
+        <p class="lead">Svar på fire spørsmål, så setter vi sammen en komplett pakke. Du ser hvordan alt kobles, og pakken sier fra hvis noe mangler.</p>
+        <p><a class="btn primary big" href="#/veiviser/1" data-act="start">Sett sammen pakken din</a></p>
+        <p class="muted">Tar rundt to minutter. Vil du heller snakke med noen, kan du <a href="#/sporsmal" data-act="ask-other">spørre en selger direkte</a>.</p>
+      </div>
+      <figure class="hero-demo">
+        ${chainHTML(demo, { demo: true, readonly: true })}
+        <figcaption>Eksempel: Henrik (22) skal streame og har PC fra før. Hver grønn lampe betyr at delen er sjekket mot de andre delene i pakken.</figcaption>
+      </figure>
+    </section>
+    <section class="band">
+      <h2>Slik fungerer det</h2>
+      <ol class="steps">
+        <li><strong>Fortell hva du skal gjøre</strong><span>Streaming, podkast, hjemmestudio, band eller DJ. Og hva du har fra før.</span></li>
+        <li><strong>Velg mellom tre pakker</strong><span>Hver pakke er satt sammen av selgerne våre, med pris og leveringsdato.</span></li>
+        <li><strong>Juster og se at alt fortsatt passer</strong><span>Bytt eller fjern deler. Fjerner du noe som trengs, får du beskjed.</span></li>
+        <li><strong>Kjøp, eller la en selger se over</strong><span>Utstyr du har fra før, sjekker en selger. Vi gjetter ikke.</span></li>
+      </ol>
+    </section>
+    <section class="checks">
+      <h2>Dette passer pakkesjekken på</h2>
+      <ul class="check-list">
+        <li>${icon('interface', 40)}<div><strong>At mikrofonen har noe å kobles til</strong><p>En XLR-mikrofon kan ikke kobles rett i PC-en. Pakken får alltid med et lydkort eller en mikser.</p></div></li>
+        <li>${icon('cable-xlr', 40)}<div><strong>At kablene er med</strong><p>Én kabel per mikrofon og høyttaler. Kabler følger sjelden med i esken.</p></div></li>
+        <li>${icon('headphones', 40)}<div><strong>At alle kan høre seg selv</strong><p>Er dere flere enn lydkortet har utganger til, kommer en hodetelefonforsterker med.</p></div></li>
+        <li>${icon('mic', 40)}<div><strong>At utstyret ditt blir sjekket av et menneske</strong><p>Vi kjenner ikke modellen du har hjemme. Derfor sjekker en selger den før du betaler.</p></div></li>
+      </ul>
+    </section>`;
+  }
+
+  /* ---------- veiviseren ---------- */
+  function wizard(m) {
+    const step = +m[1];
+    if (step > 1 && !S.use) return go('#/veiviser/1');
+    if (step > 2 && !S.exp) return go('#/veiviser/2');
+    if (step === 1) {
+      return `${progress(1)}<section class="wz">
+        <h1 tabindex="-1">Hva skal du bruke utstyret til?</h1>
+        <div class="choice-grid">${Object.values(USES).map(u => `
+          <button type="button" class="choice${S.use === u.key ? ' sel' : ''}" data-act="use" data-v="${u.key}" aria-pressed="${S.use === u.key}" data-fid="use-${u.key}">
+            ${icon(u.icon, 52)}<strong>${esc(u.n)}</strong><span>${esc(u.d)}</span></button>`).join('')}
+          <button type="button" class="choice choice-other" data-act="ask-other" data-fid="use-other">
+            <strong>Noe annet, eller vet ikke helt</strong><span>Beskriv hva du vil gjøre, så hjelper en selger deg</span></button>
+        </div></section>`;
+    }
+    if (step === 2) {
+      return `${progress(2)}<section class="wz narrow">
+        <h1 tabindex="-1">Hvor mye vet du om lydutstyr?</h1>
+        <p class="muted">Vi tilpasser hvor mye vi forklarer. Du kan alltid trykke på ord du ikke kjenner.</p>
+        <div class="choice-list">${EXP.map(e => `
+          <button type="button" class="choice row${S.exp === e.k ? ' sel' : ''}" data-act="exp" data-v="${e.k}" aria-pressed="${S.exp === e.k}" data-fid="exp-${e.k}"><strong>${esc(e.n)}</strong><span>${esc(e.d)}</span></button>`).join('')}
+        </div><p><a href="#/veiviser/1" class="back">Tilbake</a></p></section>`;
+    }
+    if (step === 3) {
+      const opts = OWN.filter(o => OWN_FOR[S.use].includes(o.k));
+      return `${progress(3)}<section class="wz narrow">
+        <h1 tabindex="-1">Har du noe av dette fra før?</h1>
+        <p class="muted">Det du har, trekker vi fra pakken. Utstyr vi ikke kjenner modellen på, sjekker en selger.</p>
+        <fieldset class="own"><legend class="sr-only">Utstyr du har fra før</legend>${opts.map(o => `
+          <div class="own-item${S.owned.has(o.k) ? ' sel' : ''}">
+            <label><input type="checkbox" data-act="own" value="${o.k}" ${S.owned.has(o.k) ? 'checked' : ''} data-fid="own-${o.k}">
+              <span><strong>${esc(o.n)}</strong>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></label>
+            ${o.note && S.owned.has(o.k) ? `<label class="own-note"><span>${esc(o.note)}</span><input type="text" data-act="note" data-k="${o.k}" value="${esc(S.notes[o.k] || '')}" placeholder="${o.k === 'spk' ? 'For eksempel: aktive, eller vet ikke' : 'For eksempel: vet ikke'}" data-fid="note-${o.k}"></label>` : ''}
+          </div>`).join('')}
+        </fieldset>
+        <div class="wz-nav"><a href="#/veiviser/2" class="back">Tilbake</a><a class="btn primary" href="#/veiviser/4">${S.owned.size ? 'Neste' : 'Jeg har ingenting av dette'}</a></div></section>`;
+    }
+    // steg 4: budsjett, forankret i prisene på de faktiske pakkene
+    const pr = R.proposals(S.use, S.owned, null);
+    const totals = pr.shown.map(p => p.total);
+    const lo = Math.max(0, Math.floor(Math.min(...totals) * 0.6 / 500) * 500), hi = Math.ceil(Math.max(...totals) * 1.15 / 500) * 500;
+    const val = S.budget == null ? Math.round((lo + hi) / 2 / 500) * 500 : Math.min(hi, Math.max(lo, S.budget));
+    const pos = v => ((v - lo) / (hi - lo) * 100).toFixed(2);
+    return `${progress(4)}<section class="wz narrow">
+      <h1 tabindex="-1">Hvor mye vil du bruke?</h1>
+      <p class="muted">Merkene under viser hva pakkene for ${esc(lc(USES[S.use].short))} koster${S.owned.size ? ' når utstyret ditt er trukket fra' : ''}.</p>
+      <div class="budget">
+        <label for="bud" class="budget-val"><span>Budsjett</span> <output id="budout">${S.budget == null ? 'Ikke valgt' : kr(val)}</output></label>
+        <input id="bud" type="range" min="${lo}" max="${hi}" step="500" value="${val}" data-act="budget" aria-describedby="budhint">
+        <div class="budget-scale" aria-hidden="true">${pr.shown.map(p => `<span class="mark" style="left:${pos(p.total)}%"><i></i><b>${esc(p.name)}</b>${kr(p.total)}</span>`).join('')}</div>
+        <p id="budhint" class="budget-hint" aria-live="polite">${budgetHint(pr, S.budget)}</p>
+      </div>
+      <div class="wz-nav"><a href="#/veiviser/3" class="back">Tilbake</a>
+        <span class="wz-nav-r"><button type="button" class="btn link" data-act="nobudget">Vis pakkene uten budsjett</button>
+        <button type="button" class="btn primary" data-act="toProposals" ${S.budget == null ? 'disabled' : ''}>Vis pakkene</button></span></div></section>`;
+  }
+  function budgetHint(pr, b) {
+    if (b == null) return 'Flytt glidebryteren, eller se alle pakkene uten budsjett.';
+    const inside = pr.shown.filter(p => p.total <= b);
+    if (!inside.length) return `Den rimeligste komplette pakken koster ${kr(pr.shown[0].total)}. Vi viser den likevel, og en selger kan se etter rimeligere løsninger.`;
+    return `Innenfor budsjettet: ${inside.map(p => p.name).join(' og ')}.`;
+  }
+
+  /* ---------- forslag: tre nivåer ---------- */
+  function proposalsView() {
+    if (!S.use || !S.exp) return go('#/veiviser/1');
+    const pr = R.proposals(S.use, S.owned, S.budget);
+    track('view_item_list', { item_list_name: S.use, items: pr.shown.map(p => p.name) });
+    const use = USES[S.use];
+    const ownNames = [...S.owned].map(k => OWN.find(o => o.k === k)).filter(Boolean).map(o => lc(o.n));
+    const today = new Date();
+    return `<section class="pv">
+      <p><a href="#/veiviser/4" class="back">Endre svarene</a></p>
+      <h1 tabindex="-1">${pr.shown.length === 3 ? 'Tre' : 'To'} pakker for ${esc(lc(use.short))}</h1>
+      <ul class="answers">
+        <li><a href="#/veiviser/1">${esc(use.n)}</a></li>
+        <li><a href="#/veiviser/2">${esc(EXP.find(e => e.k === S.exp).n)}</a></li>
+        <li><a href="#/veiviser/3">${ownNames.length ? 'Har ' + esc(ownNames.join(', ')) : 'Har ikke noe fra før'}</a></li>
+        <li><a href="#/veiviser/4">${S.budget == null ? 'Uten budsjett' : 'Budsjett ' + kr(S.budget)}</a></li>
+      </ul>
+      ${pr.merged ? `<p class="note">Med utstyret du har, ble to av pakkene like. Vi viser derfor bare ${pr.shown.length}.</p>` : ''}
+      ${pr.overBudget ? `<div class="note warn">${led('warn')}<p>Ingen komplett pakke koster under ${kr(S.budget)}. Den rimeligste koster ${kr(pr.shown[0].total)}. Du kan velge den og fjerne det du klarer deg uten (pakken sier fra hvis noe blir nødvendig), eller <a href="#/sporsmal" data-act="ask-pkg" data-level="${pr.shown[0].i}">be en selger finne noe rimeligere</a>.</p></div>` : ''}
+      <div class="levels">${pr.shown.map((p, k) => {
+        const rec = p.i === pr.recommended;
+        const f = R.evaluate(p.lines, { use: S.use, owned: S.owned });
+        const st = R.status(f);
+        const del = R.delivery(p.lines, today);
+        const prev = k ? pr.shown[k - 1] : null;
+        const diff = prev ? R.levelDiff(prev.lines, p.lines) : [];
+        const items = p.lines.filter(l => !l.owned);
+        return `<article class="lv${rec ? ' rec' : ''}" aria-labelledby="lv-${p.i}">
+          ${rec ? `<p class="lv-flag">${S.budget != null && !pr.overBudget ? 'Passer budsjettet ditt' : 'Vårt forslag'}</p>` : ''}
+          <h2 id="lv-${p.i}">${esc(p.name)}</h2><p class="lv-d">${esc(p.d)}</p>
+          <p class="lv-price">${kr(p.total)}</p>
+          <p class="lv-del">Levering ${dateText(del.date)}${del.fromSupplier ? '<br><small>En del sendes fra leverandør</small>' : '<br><small>Alt på lager</small>'}</p>
+          <p class="lv-key">${esc(p.key)}</p>
+          <ul class="lv-items">${items.map(l => `<li>${icon(P(l.id).kind, 26)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span></li>`).join('')}
+            ${p.lines.filter(l => l.owned).map(l => `<li class="lv-own">${icon(P(l.id).kind, 26)}<span>${esc(P(l.id).n)} (har fra før)</span></li>`).join('')}</ul>
+          ${diff.length ? `<details class="lv-diff"><summary>Hva får du mer enn i ${esc(prev.name)}?</summary><ul>${diff.map(d => `<li>${esc(d)}</li>`).join('')}</ul></details>` : ''}
+          <p class="lv-st">${led(STATUS[st].led)}${st === 'kontroller' ? `${f.filter(x => x.level === 'kontroller').length} ${plural(f.filter(x => x.level === 'kontroller').length, 'punkt', 'punkter')} sjekkes av en selger` : STATUS[st].t}</p>
+          <button type="button" class="btn ${rec ? 'primary' : 'secondary'} wide" data-act="pick" data-v="${p.i}" data-fid="pick-${p.i}">Velg ${esc(p.name)}</button>
+        </article>`;
+      }).join('')}
+        <article class="lv lv-seller">
+          <h2>Trenger du mer?</h2>
+          <p>Større anlegg, flere mikrofoner, et bestemt merke eller noe som ikke passer i en pakke: en selger setter sammen et tilbud til deg.</p>
+          <p class="muted">Gratis og ikke bindende.</p>
+          <a class="btn secondary wide" href="#/sporsmal" data-act="ask-other">Be om tilbud fra en selger</a>
+        </article>
+      </div></section>`;
+  }
+
+  /* ---------- pakkesiden ---------- */
+  const CAT_ORDER = ['mic', 'hub', 'cable', 'acc', 'hp', 'spk', 'stand', 'video'];
+  function altKey(line) {
+    const p = P(line.id);
+    if (p.cat === 'mic' || p.cat === 'hub') return ALTERNATIVES[p.cat + ':' + S.use] ? p.cat + ':' + S.use : null;
+    if (p.cat === 'hp') return 'hp';
+    if (p.cat === 'stand' && p.kind !== 'spkstand') return 'stand';
+    if (p.cat === 'spk' && p.caps.mon) return 'spk_mon';
+    if (p.cat === 'spk' && p.caps.pa) return 'spk_pa';
+    if (p.kind === 'cable-xlr' && p.caps.xlr) return 'cable_xlr';
+    return null;
+  }
+  // Deler som ikke lenger trengs når pakken ikke har XLR-mikrofoner (for eksempel etter bytte til USB-mikrofon).
+  function unneeded(lines) {
+    if (R.count(lines, 'xlrmic') > 0) return [];
+    return lines.filter(l => !l.owned && (P(l.id).caps.iface || P(l.id).caps.xlr || P(l.id).caps.inamp) && !(S.use === 'live')).map(R.keyOf);
+  }
+  function swapPreview(lines, key, newId) {
+    let L = lines.map(l => R.keyOf(l) === key ? Object.assign({}, l, { id: newId }) : Object.assign({}, l));
+    const drop = unneeded(L);
+    L = L.filter(l => !drop.includes(R.keyOf(l)));
+    const problem = R.evaluate(L, ctx()).find(f => f.level === 'feil' && f.fix && f.fix.type === 'swap' && f.fix.from === newId);
+    if (problem) return { lines, added: [], dropped: [], blocked: problem };
+    const done = R.autoComplete(L, ctx());
+    const added = done.filter(l => l.auto && !L.some(x => R.keyOf(x) === R.keyOf(l) && x.q === l.q));
+    return { lines: done, added, dropped: drop };
+  }
+  function ownVersion(id, q) {
+    const p = P(id);
+    if (p.cat === 'hub' && !p.caps.djctrl) return { id: 'egen_iface', q: 1, owned: true };
+    if (p.cat === 'spk' && (p.caps.pa || p.caps.mon)) return { id: 'egen_spk', q: 1, owned: true };
+    if (p.cat === 'mic' && p.caps.xlrmic) return { id: 'egen_xlrmic', q: 1, owned: true };
+    return { id, q: q || 1, owned: true };
+  }
+
+  function findingHTML(f, seller) {
+    const lvl = { feil: 'bad', advarsel: 'warn', kontroller: 'warn', info: 'off' }[f.level];
+    const label = { feil: 'Kan ikke kobles', advarsel: 'Mangler', kontroller: 'Må kontrolleres', info: 'Til info' }[f.level];
+    let acts = '';
+    if (!seller && f.fix && P(f.fix.id)) {
+      const price = P(f.fix.id).p * (f.fix.q || 1) - (f.fix.type === 'swap' && f.fix.from && P(f.fix.from.split('#')[0]) && !f.fix.from.includes('#egen') ? P(f.fix.from.split('#')[0]).p : 0);
+      const verb = f.fix.type === 'swap' ? `Bytt til ${lc(short(P(f.fix.id).n))}` : `Legg til ${f.fix.q > 1 ? f.fix.q + ' × ' : ''}${lc(short(P(f.fix.id).n))}`;
+      acts += `<button type="button" class="btn small ${f.level === 'kontroller' ? 'secondary' : 'primary'}" data-act="fix" data-fix='${esc(JSON.stringify(f.fix))}' data-fid="fix-${f.rule}">${esc(verb)} <span class="nowrap">(${signed(price)})</span></button>`;
+      if (f.level !== 'kontroller' && f.fix.type === 'add') acts += `<button type="button" class="btn small ghost" data-act="haveit" data-id="${f.fix.id}" data-q="${f.fix.q || 1}" data-fid="have-${f.rule}">Jeg har ${P(f.fix.id).cat === 'cable' ? 'kabler' : 'dette'} fra før</button>`;
+    }
+    if (!seller && f.level === 'kontroller') acts += `<a class="btn small ${f.fix ? 'ghost' : 'secondary'}" href="#/sporsmal" data-act="ask-pkg">La en selger sjekke</a>`;
+    return `<li class="fd fd-${f.level}${f.resolved ? ' resolved' : ''}" id="f-${f.rule}">${led(f.resolved ? 'ok' : lvl)}
+      <div><p class="fd-label">${f.resolved ? 'Kontrollert av selger' : label}</p><h3>${esc(f.title)}</h3><p>${gl(f.text)}</p>${acts ? `<div class="fd-acts">${acts}</div>` : ''}</div></li>`;
+  }
+
+  function itemHTML(l, lines, findings) {
+    const p = P(l.id), key = R.keyOf(l);
+    const impact = l.owned ? [] : R.removalImpact(lines, key, ctx());
+    const flagged = findings.filter(f => !f.resolved && f.items && f.items.includes(key) && f.level !== 'info');
+    const st = flagged.some(f => f.level === 'feil') ? 'bad' : flagged.length ? 'warn' : 'ok';
+    const ak = !l.owned && altKey(l);
+    const alts = ak ? ALTERNATIVES[ak].filter(id => id !== l.id) : [];
+    const note = l.owned && p.unknown ? S.notes[{ egen_xlrmic: 'xlrmic', egen_iface: 'iface', egen_spk: 'spk' }[l.id]] : '';
+    const open = S.open === key;
+    const why = S.exp === 'erf' ? `<details class="it-why"><summary>Hvorfor er den med?</summary><p>${gl(p.why || '')}</p></details>` : (p.why ? `<p class="it-why">${gl(p.why)}</p>` : '');
+    return `<li class="it${l.owned ? ' owned' : ''}${l.auto ? ' auto' : ''}" id="it-${esc(key.replace('#', '-'))}">
+      <div class="it-ill">${icon(p.kind, 56)}${led(st)}</div>
+      <div class="it-body">
+        <div class="it-top"><h3>${l.q > 1 ? `<span class="qty-n">${l.q} ×</span> ` : ''}${esc(p.n)}</h3>
+          <p class="it-price">${l.owned ? 'Har fra før' : kr(p.p * l.q)}${!l.owned && l.q > 1 ? `<small>${kr(p.p)} stk.</small>` : ''}</p></div>
+        ${p.spec ? `<p class="it-spec">${esc(p.spec)}${note ? `. Din modell: «${esc(note)}»` : ''}</p>` : (note ? `<p class="it-spec">Din modell: «${esc(note)}»</p>` : '')}
+        ${l.owned ? (p.unknown ? `<p class="it-why">Vi vet ikke nøyaktig hvilken modell dette er. Derfor sjekker en selger at den passer.</p>` : '') : why}
+        <div class="it-tags">
+          ${impact.length ? `<span class="tag need" title="${esc('Uten denne: ' + impact[0].title.toLowerCase())}">Nødvendig</span>` : ''}
+          ${l.auto ? `<span class="tag auto">Lagt til av pakkesjekken</span>` : ''}
+          ${!l.owned && p.s === 'lev' ? `<span class="tag">Sendes fra leverandør, 3–5 dager</span>` : ''}
+          ${flagged.map(f => `<a class="tag ${f.level === 'feil' ? 'bad' : 'warn'}" href="#f-${f.rule}" data-act="jump" data-v="f-${f.rule}">${esc(f.title)}</a>`).join('')}
+        </div>
+        ${l.owned ? `<div class="it-acts"><button type="button" class="btn small ghost" data-act="unown" data-key="${esc(key)}" data-fid="unown-${esc(key)}">Jeg har ikke denne likevel</button></div>` : `
+        <div class="it-acts">
+          <span class="stepper" role="group" aria-label="Antall ${esc(lc(p.n))}">
+            <button type="button" data-act="qty" data-key="${esc(key)}" data-d="-1" aria-label="Én færre" data-fid="minus-${esc(key)}">−</button><output>${l.q}</output><button type="button" data-act="qty" data-key="${esc(key)}" data-d="1" aria-label="Én til" data-fid="plus-${esc(key)}">+</button></span>
+          ${alts.length ? `<button type="button" class="btn small ghost" data-act="swapopen" data-key="${esc(key)}" aria-expanded="${open}" aria-controls="sw-${esc(key)}" data-fid="swap-${esc(key)}">Bytt</button>` : ''}
+          <button type="button" class="btn small ghost" data-act="remove" data-key="${esc(key)}" data-fid="rm-${esc(key)}">Fjern</button>
+        </div>
+        ${open ? `<div class="swap" id="sw-${esc(key)}"><p class="swap-h">Bytt ${esc(lc(p.n))} med</p><ul>${alts.map(id => {
+          const a = P(id), sp = swapPreview(lines, key, id);
+          const delta = R.total(sp.lines) - R.total(lines);
+          if (sp.blocked) return `<li class="swap-no"><span class="swap-ill">${icon(a.kind, 40)}</span><div><strong>${esc(a.n)}</strong><p>${esc(a.why)}</p><p class="swap-block">${led('bad')}Passer ikke med resten av pakken: ${esc(sp.blocked.text)}</p></div><span class="muted small-t">Passer ikke</span></li>`;
+          return `<li><span class="swap-ill">${icon(a.kind, 40)}</span><div><strong>${esc(a.n)}</strong><p>${esc(a.why)}</p>
+            ${sp.added.length ? `<p class="swap-also">Pakkesjekken legger også til ${sp.added.map(x => lc(P(x.id).n)).join(' og ')}.</p>` : ''}
+            ${sp.dropped.length ? `<p class="swap-also">${sp.dropped.map(k => P(k.split('#')[0]).n).join(' og ')} trengs ikke lenger og fjernes.</p>` : ''}</div>
+            <button type="button" class="btn small secondary" data-act="swap" data-key="${esc(key)}" data-v="${id}" data-fid="sw-${id}">Velg <span class="nowrap">(${signed(delta)})</span></button></li>`;
+        }).join('')}</ul></div>` : ''}`}
+      </div></li>`;
+  }
+
+  function packageView() {
+    if (!S.use || S.level == null) return go('#/veiviser/1');
+    const use = USES[S.use], lines = S.lines, F = R.evaluate(lines, ctx()), st = R.status(F);
+    const pr = R.proposals(S.use, S.owned, S.budget);
+    const del = R.delivery(lines, new Date());
+    const sorted = [...lines].sort((a, b) => (CAT_ORDER.indexOf(P(a.id).cat) - CAT_ORDER.indexOf(P(b.id).cat)) || (!!b.owned - !!a.owned));
+    const issues = F.filter(f => f.level !== 'info');
+    const infos = F.filter(f => f.level === 'info');
+    const total = R.total(lines);
+    return `<section class="pk">
+      <p><a href="#/forslag" class="back">Alle pakkene</a></p>
+      <div class="pk-head">
+        <div><h1 tabindex="-1">${esc(use.short)}: ${esc(use.levels[S.level].n)}</h1><p class="muted">${esc(use.levels[S.level].d)}</p></div>
+        ${pr.shown.length > 1 ? `<div class="seg" role="group" aria-label="Nivå">${pr.shown.map(p => `<button type="button" data-act="level" data-v="${p.i}" aria-pressed="${p.i === S.level}" data-fid="lvl-${p.i}">${esc(p.name)}<small>${kr(p.total)}</small></button>`).join('')}</div>` : ''}
+      </div>
+      <div class="pk-grid">
+        <div class="pk-main">
+          <section class="panel chain-panel" aria-labelledby="ch-h">
+            <div class="panel-h"><h2 id="ch-h">Slik kobles det sammen</h2><p class="pk-status st-${st}" role="status">${led(STATUS[st].led)}${STATUS[st].t}</p></div>
+            ${chainHTML(R.chain(lines, ctx()))}
+            ${infos.map(f => `<p class="chain-info">${led('off')}<span><strong>${esc(f.title)}.</strong> ${esc(f.text)}</span></p>`).join('')}
+          </section>
+          ${issues.length ? `<section class="panel" aria-labelledby="fd-h"><h2 id="fd-h">Pakkesjekk: ${issues.length} ${plural(issues.length, 'ting', 'ting')} å se på</h2><ul class="findings">${issues.map(f => findingHTML(f)).join('')}</ul></section>` : ''}
+          <section class="panel" aria-labelledby="it-h">
+            <div class="panel-h"><h2 id="it-h">Dette er i pakken</h2><p class="muted">${R.itemCount(lines)} deler${lines.some(l => l.owned) ? `, pluss ${lines.filter(l => l.owned).length} du har fra før` : ''}</p></div>
+            <ul class="items">${sorted.map(l => itemHTML(l, lines, F)).join('')}</ul>
+          </section>
+          <section class="panel" aria-labelledby="rm-h"><h2 id="rm-h">Har du husket</h2>
+            <ul class="remember">${use.remember.map(([t, k]) => {
+              if (k === 'incl') return `<li>${led('ok')}<span>${esc(t)}.</span></li>`;
+              if (k === 'info') return `<li>${led('off')}<span>${esc(t)}.</span></li>`;
+              const has = S.remembered.has(k) && lines.some(l => l.id === k && !l.owned);
+              return `<li>${led(has ? 'ok' : 'off')}<span>${esc(t)}.</span>${has ? '<span class="muted">Lagt til</span>' : `<button type="button" class="btn small ghost" data-act="remember" data-v="${k}" data-fid="rem-${k}">Legg til <span class="nowrap">(${kr(P(k).p)})</span></button>`}</li>`;
+            }).join('')}</ul>
+          </section>
+        </div>
+        <aside class="pk-sum" aria-label="Oppsummering">
+          <div class="sum-total"><span>Totalt</span><strong>${kr(total)}</strong></div>
+          <p class="muted">${R.itemCount(lines)} deler. 14 dagers angrerett.</p>
+          <div class="sum-del"><strong>Levering ${dateText(del.date)}</strong><span>${del.fromSupplier ? 'Én eller flere deler sendes fra leverandør, så hele pakken kommer samlet.' : 'Alt er på lager i Grimstad.'}</span></div>
+          <p class="sum-st st-${st}">${led(STATUS[st].led)}<span>${st === 'ok' ? 'Pakkesjekken har kontrollert at alle delene passer sammen.' : st === 'kontroller' ? 'Utstyret du har fra før, må sjekkes av en selger. Det er gratis, og du får svar på e-post.' : 'Pakken mangler noe for å kunne kobles sammen. Se punktene til venstre.'}</span></p>
+          ${st === 'ok' ? `<a class="btn primary wide" href="#/kasse" data-act="checkout">Gå til kassen</a><a class="btn secondary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger først</a>`
+            : st === 'kontroller' ? `<a class="btn primary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger for kontroll</a><a class="btn secondary wide" href="#/kasse" data-act="checkout">Gå til kassen likevel</a>`
+            : `<button type="button" class="btn primary wide" data-act="jump" data-v="f-${issues[0] ? issues[0].rule : ''}">Se hva som mangler</button><a class="btn secondary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger</a><a class="btn link wide" href="#/kasse" data-act="checkout">Gå til kassen likevel</a>`}
+        </aside>
+      </div>
+      <div class="mbar"><div><strong>${kr(total)}</strong><span class="st-${st}">${led(STATUS[st].led)}${STATUS[st].t}</span></div>
+        ${st === 'ok' ? `<a class="btn primary" href="#/kasse" data-act="checkout">Til kassen</a>` : `<a class="btn primary" href="#/sporsmal" data-act="ask-pkg">Send til selger</a>`}</div>
+    </section>`;
+  }
+
+  /* ---------- send til selger ---------- */
+  function requestForm() {
+    const withPkg = !S.other && S.use && S.level != null && S.lines.length;
+    const F = withPkg ? R.evaluate(S.lines, ctx()) : [];
+    const checks = F.filter(f => f.level === 'kontroller' || f.level === 'feil' || f.level === 'advarsel');
+    const d = S.draft || {};
+    return `<section class="form-page narrow">
+      <p><a href="${withPkg ? '#/pakke' : '#/'}" class="back">${withPkg ? 'Tilbake til pakken' : 'Tilbake'}</a></p>
+      <h1 tabindex="-1">${withPkg ? 'Send pakken til en selger' : 'Spør en selger'}</h1>
+      <p class="lead small">${withPkg ? 'En selger ser over pakken, sjekker det vi ikke kan sjekke automatisk, og sender deg et tilbud på e-post. Det er gratis og ikke bindende.' : 'Fortell hva du skal gjøre, så setter en selger sammen et forslag til deg. Det er gratis og ikke bindende.'}</p>
+      ${withPkg ? `<div class="req-pkg">
+        <p><strong>${esc(USES[S.use].short)}: ${esc(USES[S.use].levels[S.level].n)}</strong>, ${R.itemCount(S.lines)} deler, ${kr(R.total(S.lines))}</p>
+        ${checks.length ? `<p>Selgeren sjekker:</p><ul>${checks.map(f => `<li>${led(f.level === 'feil' ? 'bad' : 'warn')}${esc(f.title)}</li>`).join('')}</ul>` : `<p>${led('ok')}Pakkesjekken fant ingen problemer. Selgeren ser over den likevel.</p>`}
+      </div>` : ''}
+      <form id="reqform" novalidate>
+        ${!withPkg ? `<div class="field"><label for="f-what">Hva vil du gjøre, og hva har du fra før?</label>
+          <textarea id="f-what" name="what" rows="4" required aria-describedby="e-what">${esc(d.what || '')}</textarea><p class="err" id="e-what" hidden>Skriv litt om hva du vil gjøre.</p></div>
+          <div class="field"><label for="f-bud">Omtrentlig budsjett <span class="opt">(valgfritt)</span></label><input id="f-bud" name="budget" inputmode="numeric" value="${esc(d.budget || '')}"></div>` : ''}
+        <div class="field"><label for="f-name">Navn</label><input id="f-name" name="name" autocomplete="name" required value="${esc(d.name || '')}" aria-describedby="e-name"><p class="err" id="e-name" hidden>Skriv navnet ditt.</p></div>
+        <div class="field"><label for="f-mail">E-post</label><input id="f-mail" name="email" type="email" autocomplete="email" required value="${esc(d.email || '')}" aria-describedby="e-mail"><p class="err" id="e-mail" hidden>Skriv en e-postadresse vi kan svare til, for eksempel navn@eksempel.no.</p></div>
+        ${withPkg ? `<div class="field"><label for="f-q">Noe selgeren bør vite? <span class="opt">(valgfritt)</span></label><textarea id="f-q" name="question" rows="3" placeholder="For eksempel hvilken mikrofon du har, eller hvor du skal bruke utstyret">${esc(d.question || '')}</textarea></div>` : ''}
+        <p class="consent">Vi bruker navnet og e-posten bare til å svare på denne forespørselen. <strong>I denne prototypen blir ingenting sendt eller lagret.</strong></p>
+        <button class="btn primary big" type="submit">Send til selger</button>
+      </form></section>`;
+  }
+
+  function submitRequest(form) {
+    const data = Object.fromEntries(new FormData(form).entries());
+    const errs = [];
+    const show = (id, bad) => { const e = $('#e-' + id); if (e) { e.hidden = !bad; const inp = e.previousElementSibling; inp.setAttribute('aria-invalid', bad ? 'true' : 'false'); } if (bad) errs.push(id); };
+    if (form.what) show('what', !String(data.what || '').trim());
+    show('name', !String(data.name || '').trim());
+    show('mail', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.email || '').trim()));
+    if (errs.length) { $('#f-' + errs[0]).focus(); return; }
+    const withPkg = !S.other && S.use && S.level != null && S.lines.length;
+    const id = 'r' + (S.requests.length + 1) + Date.now().toString(36).slice(-3);
+    const req = {
+      id, name: data.name.trim(), email: data.email.trim(), received: new Date(), status: 'ny', fromYou: true,
+      use: withPkg ? S.use : null, exp: S.exp, level: withPkg ? S.level : null, owned: new Set(S.owned), notes: Object.assign({}, S.notes),
+      budget: withPkg ? S.budget : (parseInt(String(data.budget || '').replace(/\D/g, ''), 10) || null),
+      lines: withPkg ? S.lines.map(l => Object.assign({}, l)) : [], question: withPkg ? (data.question || '') : data.what, other: !withPkg,
+      resolved: {}, decisions: [],
+    };
+    req.work = req.lines.map(l => Object.assign({}, l));
+    S.requests.unshift(req);
+    S.draft = { name: req.name, email: req.email };
+    track('generate_lead', { value: R.total(req.lines), currency: 'NOK', lead_source: withPkg ? 'pakke' : 'fritekst' });
+    go('#/sendt/' + id);
+  }
+
+  function requestSent(m) {
+    const r = S.requests.find(x => x.id === m[1]);
+    if (!r) return go('#/');
+    return `<section class="done narrow">
+      <h1 tabindex="-1">${r.other ? 'Spørsmålet' : 'Pakken'} er sendt til en selger</h1>
+      <div class="keyfacts one"><div><span>Svar på e-post</span><strong>${esc(r.email)}</strong><small>Vanligvis innen én arbeidsdag. I prototypen sendes ingen e-post.</small></div></div>
+      <h2>Dette skjer nå</h2>
+      <ol class="timeline">
+        <li><strong>En selger ser over ${r.other ? 'det du har skrevet' : 'pakken'}</strong><span>${r.other ? 'og setter sammen et forslag som passer.' : 'og sjekker utstyret du har fra før.'}</span></li>
+        <li><strong>Du får et tilbud på e-post</strong><span>Endringer selgeren har gjort, er forklart.</span></li>
+        <li><strong>Du godtar tilbudet og betaler</strong><span>Først da er noe bindende.</span></li>
+      </ol>
+      <div class="proto-note"><p><strong>Se den andre siden av tjenesten:</strong> slik mottar selgeren forespørselen din.</p><a class="btn secondary" href="#/selger/${r.id}">Åpne i selgervisningen</a></div>
+    </section>`;
+  }
+
+  /* ---------- kassen og ordrebekreftelse ---------- */
+  function checkout() {
+    if (!S.use || !S.lines.length) return go('#/');
+    const F = R.evaluate(S.lines, ctx()), st = R.status(F);
+    const del = R.delivery(S.lines, new Date());
+    const d = S.draft || {};
+    const pickup = R.delivery(S.lines, new Date()).fromSupplier ? del.date : (() => { const x = new Date(); x.setDate(x.getDate() + (x.getDay() === 5 ? 3 : x.getDay() === 6 ? 2 : 1)); return x; })();
+    return `<section class="form-page narrow">
+      <p><a href="#/pakke" class="back">Tilbake til pakken</a></p>
+      <h1 tabindex="-1">Kassen</h1>
+      ${st !== 'ok' ? `<div class="note warn">${led(st === 'feil' ? 'bad' : 'warn')}<p>${st === 'kontroller' ? 'Utstyret du har fra før, er ikke kontrollert av en selger. Du kan bestille, men vi anbefaler å ' : 'Pakken mangler noe for å kunne kobles sammen. Du kan bestille, men vi anbefaler å '}<a href="${st === 'kontroller' ? '#/sporsmal' : '#/pakke'}">${st === 'kontroller' ? 'sende den til en selger først' : 'se på pakken igjen'}</a>.</p></div>` : ''}
+      <div class="co-sum"><p><strong>${esc(USES[S.use].short)}: ${esc(USES[S.use].levels[S.level].n)}</strong>, ${R.itemCount(S.lines)} deler</p><p class="co-total">${kr(R.total(S.lines))}</p></div>
+      <form id="coform" novalidate>
+        <fieldset class="field"><legend>Levering</legend>
+          <label class="radio"><input type="radio" name="ship" value="hjem" ${(d.ship || 'hjem') === 'hjem' ? 'checked' : ''}> <span><strong>Hjemlevering</strong> ${dateText(del.date)}</span></label>
+          <label class="radio"><input type="radio" name="ship" value="butikk" ${d.ship === 'butikk' ? 'checked' : ''}> <span><strong>Hent i butikken i Grimstad</strong> fra ${dateText(pickup)}</span></label>
+        </fieldset>
+        <div class="field"><label for="c-name">Navn</label><input id="c-name" name="name" autocomplete="name" required value="${esc(d.name || '')}" aria-describedby="e-cname"><p class="err" id="e-cname" hidden>Skriv navnet ditt.</p></div>
+        <div class="field"><label for="c-mail">E-post</label><input id="c-mail" name="email" type="email" autocomplete="email" required value="${esc(d.email || '')}" aria-describedby="e-cmail"><p class="err" id="e-cmail" hidden>Skriv en e-postadresse, for eksempel navn@eksempel.no. Ordrebekreftelsen sendes hit.</p></div>
+        <p class="consent">Betaling er ikke med i prototypen. <strong>Ingenting blir sendt eller lagret.</strong></p>
+        <button class="btn primary big" type="submit">Fullfør bestillingen</button>
+      </form></section>`;
+  }
+  function submitCheckout(form) {
+    const data = Object.fromEntries(new FormData(form).entries());
+    const bad = [];
+    const chk = (id, isBad) => { const e = $('#e-' + id); e.hidden = !isBad; e.previousElementSibling.setAttribute('aria-invalid', String(isBad)); if (isBad) bad.push(id); };
+    chk('cname', !String(data.name || '').trim());
+    chk('cmail', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(data.email || '').trim()));
+    if (bad.length) { $(bad[0] === 'cname' ? '#c-name' : '#c-mail').focus(); return; }
+    const del = R.delivery(S.lines, new Date());
+    let date = del.date;
+    if (data.ship === 'butikk' && !del.fromSupplier) { date = new Date(); date.setDate(date.getDate() + (date.getDay() === 5 ? 3 : date.getDay() === 6 ? 2 : 1)); }
+    S.draft = Object.assign({}, S.draft, { name: data.name, email: data.email, ship: data.ship });
+    S.order = { resolved: Object.assign({}, S.resolved), no: 'EM-' + (48000 + Math.floor(Math.random() * 999)), name: data.name.trim(), email: data.email.trim(), ship: data.ship, date, total: R.total(S.lines), lines: S.lines.map(l => Object.assign({}, l)), use: S.use, owned: new Set(S.owned) };
+    track('purchase', { transaction_id: S.order.no, value: S.order.total, currency: 'NOK', item_list_name: S.use, items: R.itemCount(S.lines) });
+    go('#/ordre');
+  }
+  function orderDone() {
+    const o = S.order;
+    if (!o) return go('#/');
+    const first = o.name.split(' ')[0];
+    const sent = new Date(o.date); do { sent.setDate(sent.getDate() - 1); } while (sent.getDay() % 6 === 0);
+    return `<section class="done">
+      <h1 tabindex="-1">Takk for bestillingen, ${esc(first)}</h1>
+      <p class="muted">Ordrenummer ${o.no}</p>
+      <div class="keyfacts">
+        <div><span>${o.ship === 'butikk' ? 'Klar til henting' : 'Levering'}</span><strong>${dateText(o.date)}</strong><small>${o.ship === 'butikk' ? 'Butikken i Grimstad. Ta med ordrenummeret.' : 'Hele pakken kommer samlet.'}</small></div>
+        <div><span>Ordrebekreftelse</span><strong>${esc(o.email)}</strong><small>Kommer den ikke, sjekk søppelpost. I prototypen sendes ingen e-post.</small></div>
+      </div>
+      <div class="done-grid">
+        <div><h2>Dette skjer nå</h2>
+          <ol class="timeline">
+            <li><strong>I dag</strong><span>Vi plukker pakken og sjekker at alt er med.</span></li>
+            ${o.ship === 'butikk' ? '' : `<li><strong>${dateText(sent)}</strong><span>Pakken sendes. Du får sporingslenke på e-post.</span></li>`}
+            <li><strong>${dateText(o.date)}</strong><span>${o.ship === 'butikk' ? 'Pakken er klar i butikken.' : 'Pakken kommer.'}</span></li>
+          </ol>
+          <p class="muted">Du har 14 dagers angrerett fra du mottar varene.</p></div>
+        <div><h2>Når pakken kommer</h2><p>Koblingsskjemaet følger med i e-posten, så du ser hva som skal hvor.</p>
+          ${chainHTML(R.chain(o.lines, { use: o.use, owned: o.owned, resolved: o.resolved }), { readonly: true })}</div>
+      </div>
+      <p><a class="btn secondary" href="#/" data-act="reset">Til forsiden</a></p>
+    </section>`;
+  }
+
+  /* ---------- selgervisningen ---------- */
+  const RSTAT = { ny: 'Ny', arbeid: 'Under arbeid', venter: 'Venter på kunde', tilbud: 'Tilbud sendt', godtatt: 'Godtatt' };
+  function reqFindings(r) { return r.work.length ? R.evaluate(r.work, { use: r.use, owned: r.owned, resolved: r.resolved }) : []; }
+  function reqOpen(r) { return reqFindings(r).filter(f => !f.resolved && (f.level === 'feil' || f.level === 'kontroller')); }
+  function sellerInbox() {
+    const tab = S.tab || 'alle';
+    const list = S.requests.filter(r => tab === 'alle' || r.status === tab);
+    return `<section class="seller">
+      <h1 tabindex="-1">Forespørsler</h1>
+      <p class="muted">Pakker kundene vil ha sjekket. Pakkesjekken har kontrollert det den kan, og merket det du må se på.</p>
+      <div class="tabs" role="group" aria-label="Filtrer på status">${['alle', ...Object.keys(RSTAT)].map(k => { const n = k === 'alle' ? S.requests.length : S.requests.filter(r => r.status === k).length; return `<button type="button" data-act="tab" data-v="${k}" aria-pressed="${tab === k}" data-fid="tab-${k}">${k === 'alle' ? 'Alle' : RSTAT[k]} <span>${n}</span></button>`; }).join('')}</div>
+      <table class="inbox"><thead><tr><th scope="col">Kunde</th><th scope="col">Gjelder</th><th scope="col">Må sjekkes</th><th scope="col">Status</th><th scope="col">Mottatt</th></tr></thead>
+      <tbody>${list.map(r => {
+        const open = reqOpen(r);
+        return `<tr class="${r.status === 'ny' ? 'new' : ''}"><td><a href="#/selger/${r.id}">${esc(r.name)}</a>${r.fromYou ? ' <span class="tag">Din forespørsel</span>' : ''}</td>
+          <td>${r.other ? 'Fritekst, ingen pakke' : esc(USES[r.use].short) + ', ' + esc(USES[r.use].levels[r.level].n)}</td>
+          <td>${r.other && !r.work.length ? `${led('warn')}Må settes sammen` : open.length ? `${led(open.some(f => f.level === 'feil') ? 'bad' : 'warn')}${open.length} ${plural(open.length, 'punkt', 'punkter')}` : `${led('ok')}Ingenting`}</td>
+          <td><span class="rs rs-${r.status}">${RSTAT[r.status]}</span></td><td>${ago(r.received)}</td></tr>`;
+      }).join('') || `<tr><td colspan="5" class="empty">Ingen forespørsler med denne statusen.</td></tr>`}</tbody></table>
+    </section>`;
+  }
+
+  function sellerOptions(f, r) {
+    if (f.rule === 'R5') return [
+      { k: 'ok', n: 'Gir nok signal', log: 'Kontrollerte mikrofonen din: den gir nok signal, så du trenger ikke inline-forsterker.' },
+      { k: 'fix', n: 'Legg til inline-forsterker', add: [['inamp', 1]], log: 'La til inline-forsterker, fordi mikrofonen din gir lite signal.' },
+      { k: 'ask', n: 'Spør kunden', ask: 'Hvilken mikrofon har du? Modellnavnet står ofte under eller bak på mikrofonen.' }];
+    if (f.rule === 'R13') return [
+      { k: 'ok', n: 'Passer', log: 'Kontrollerte lydkortet eller mikseren din: den har nok innganger og det som trengs.' },
+      { k: 'fix', n: `Bytt til ${r.use === 'live' ? 'mikser' : 'lydkort'} fra oss`, remove: 'egen_iface#egen', add: [[r.use === 'live' ? (R.count(r.work, 'xlrmic') > 4 ? 'mix12' : 'mix6') : (R.count(r.work, 'xlrmic') > 2 ? 'iface4' : 'iface2'), 1]], log: `Byttet ut ${r.use === 'live' ? 'mikseren' : 'lydkortet'} ditt, fordi det ikke har nok innganger.` },
+      { k: 'ask', n: 'Spør kunden', ask: `Hvilket ${r.use === 'live' ? 'mikser' : 'lydkort'} har du? Modellnavnet står ofte foran eller under.` }];
+    if (f.rule === 'R14') {
+      const add = r.use === 'live' ? [['pa10', 2]] : [['mon5', 1]];
+      return [
+        { k: 'ok', n: 'Aktive, passer', log: 'Kontrollerte høyttalerne dine: de er aktive og kan brukes.' },
+        { k: 'fix', n: r.use === 'live' ? 'Passive: legg til aktive PA' : 'Bytt til monitorer fra oss', remove: 'egen_spk#egen', add, log: r.use === 'live' ? 'Høyttalerne dine er passive og trenger egen forsterker. Jeg har lagt til to aktive PA-høyttalere i stedet, som er enklere å rigge.' : 'La til studiomonitorer i stedet for høyttalerne dine.' },
+        { k: 'ask', n: 'Spør kunden', ask: 'Har høyttalerne egen strømkabel, og står det «active» eller «powered» bak på dem?' }];
+    }
+    return [];
+  }
+
+  function replyDraft(r) {
+    const first = r.name.split(' ')[0];
+    const asks = r.decisions.filter(d => d.ask);
+    if (asks.length) return `Hei ${first}!\n\nTakk for forespørselen. Før jeg kan sende et tilbud, trenger jeg å vite litt mer:\n\n${asks.map(a => '– ' + a.ask).join('\n')}\n\nSvar på denne e-posten, så setter jeg sammen pakken.\n\nHilsen Ida i butikken`;
+    const base = r.lines, w = r.work;
+    if (!w.length) return `Hei ${first}!\n\nTakk for forespørselen. Jeg setter sammen et forslag og sender det til deg så snart som mulig.\n\nHilsen Ida i butikken`;
+    const added = w.filter(l => !l.owned && !base.some(b => b.id === l.id && !b.owned));
+    const removed = base.filter(b => !b.owned && !w.some(l => l.id === b.id && !l.owned));
+    const changed = w.filter(l => !l.owned && base.some(b => b.id === l.id && !b.owned && b.q !== l.q));
+    const lines = !base.length ? [`Satt sammen en pakke med utgangspunkt i ${lc(USES[r.use].short)} (${USES[r.use].levels[r.level].n}): ${w.map(l => (l.q > 1 ? l.q + ' × ' : '') + lc(P(l.id).n)).join(', ')}.`] : [...r.decisions.filter(d => d.log).map(d => d.log),
+      ...added.filter(l => !r.decisions.some(d => d.add && d.add.some(a => a[0] === l.id))).map(l => `La til ${l.q > 1 ? l.q + ' × ' : ''}${lc(P(l.id).n)}.`),
+      ...removed.map(l => `Tok ut ${lc(P(l.id).n)}.`), ...changed.map(l => `Endret antall ${lc(P(l.id).n)} til ${l.q}.`)];
+    const del = R.delivery(w, new Date());
+    return `Hei ${first}!\n\nTakk for forespørselen. Jeg har sett over ${r.other ? 'det du skrev, og satt sammen en pakke' : 'pakken din'}.\n\n${lines.length ? lines.map(x => '– ' + x).join('\n') + '\n\n' : 'Alt passer sammen, så jeg har ikke endret noe.\n\n'}Totalt blir det ${kr(R.total(w))}, og pakken kan leveres ${dateText(del.date)}. Godtar du tilbudet, sender vi den med en gang.\n\nHilsen Ida i butikken`;
+  }
+
+  function sellerDetail(m) {
+    const r = S.requests.find(x => x.id === m[1]);
+    if (!r) return go('#/selger');
+    if (r.status === 'ny') { r.status = 'arbeid'; }
+    const F = reqFindings(r);
+    const open = F.filter(f => !f.resolved && (f.level === 'feil' || f.level === 'kontroller'));
+    const ctrl = F.filter(f => f.level === 'kontroller');
+    const fixes = F.filter(f => f.level === 'feil' || f.level === 'advarsel');
+    const asking = r.decisions.some(d => d.ask);
+    const base = r.lines, w = r.work;
+    const removed = base.filter(b => !w.some(l => R.keyOf(l) === R.keyOf(b)));
+    if (r.reply == null || r.replyAuto) { r.reply = replyDraft(r); r.replyAuto = true; }
+    const ownNames = [...r.owned].map(k => { const o = OWN.find(x => x.k === k); return o ? o.n + (r.notes[k] ? ` («${r.notes[k]}»)` : '') : k; });
+    const canSend = !open.length && w.length;
+    const del = w.length ? R.delivery(w, new Date()) : null;
+    return `<section class="seller sd">
+      <p><a href="#/selger" class="back">Alle forespørsler</a></p>
+      <div class="sd-head"><h1 tabindex="-1">${esc(r.name)}</h1><span class="rs rs-${r.status}">${RSTAT[r.status]}</span></div>
+      <div class="sd-grid">
+        <section class="panel sd-need" aria-labelledby="sdn"><h2 id="sdn">Kunden</h2>
+          <dl>
+            <dt>Gjelder</dt><dd>${r.other ? 'Fritekst, ingen pakke valgt' : esc(USES[r.use].n) + ', ' + esc(USES[r.use].levels[r.level].n)}</dd>
+            <dt>Erfaring</dt><dd>${r.exp ? esc(EXP.find(e => e.k === r.exp).n) : 'Ikke oppgitt'}</dd>
+            <dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd>
+            <dt>Budsjett</dt><dd>${r.budget ? kr(r.budget) : 'Ikke oppgitt'}</dd>
+            <dt>E-post</dt><dd>${esc(r.email)}</dd>
+          </dl>
+          ${r.question ? `<blockquote>${esc(r.question)}</blockquote>` : ''}
+        </section>
+        <section class="panel sd-pkg" aria-labelledby="sdp"><h2 id="sdp">Pakken</h2>
+          ${!w.length ? `<div class="sd-empty"><p>Kunden har ikke valgt en pakke. Start fra en pakkemal og tilpass den.</p>
+            <div class="row-form"><label for="tpl" class="sr-only">Pakkemal</label><select id="tpl">${Object.values(USES).map(u => u.levels.map((lv, i) => `<option value="${u.key}:${i}" ${u.key === 'studio' && i === 0 ? 'selected' : ''}>${esc(u.short)}: ${esc(lv.n)} (${kr(R.total(R.fromTemplate(lv.items)))})</option>`).join('')).join('')}</select>
+            <button type="button" class="btn small primary" data-act="tpl" data-id="${r.id}">Bruk malen</button></div></div>` : `
+          ${ctrl.length ? `<h3 class="sd-sub">Må sjekkes av deg</h3><ul class="findings">${ctrl.map(f => `<li class="fd fd-kontroller${f.resolved ? ' resolved' : ''}">${led(f.resolved ? 'ok' : 'warn')}<div>
+              <p class="fd-label">${f.resolved ? 'Kontrollert' : 'Må kontrolleres'}</p><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p>
+              ${f.resolved ? `<p class="muted">${esc(r.decisions.find(d => d.rule === f.rule && d.log) ? r.decisions.find(d => d.rule === f.rule).log : 'Kontrollert.')}</p>` : `<div class="fd-acts">${sellerOptions(f, r).map(o => `<button type="button" class="btn small ${o.k === 'ask' ? 'ghost' : 'secondary'}" data-act="decide" data-id="${r.id}" data-rule="${f.rule}" data-k="${o.k}" data-fid="dec-${f.rule}-${o.k}">${esc(o.n)}</button>`).join('')}</div>`}
+            </div></li>`).join('')}</ul>` : ''}
+          ${r.decisions.filter(d => d.done && !ctrl.some(f => f.rule === d.rule)).map(d => `<p class="sd-done">${led('ok')}${esc(d.log)}</p>`).join('')}
+          ${fixes.length ? `<ul class="findings">${fixes.map(f => `<li class="fd fd-${f.level}">${led(f.level === 'feil' ? 'bad' : 'warn')}<div><p class="fd-label">${f.level === 'feil' ? 'Kan ikke kobles' : 'Mangler'}</p><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p>
+              ${f.fix ? `<div class="fd-acts"><button type="button" class="btn small primary" data-act="sfix" data-id="${r.id}" data-fix='${esc(JSON.stringify(f.fix))}' data-fid="sfix-${f.rule}">${f.fix.type === 'swap' ? 'Bytt til' : 'Legg til'} ${esc(lc(P(f.fix.id).n))}</button></div>` : ''}</div></li>`).join('')}</ul>` : ''}
+          <div class="tablewrap"><table class="sd-items"><thead><tr><th scope="col">Del</th><th scope="col">Antall</th><th scope="col" class="num">Pris</th><th scope="col"><span class="sr-only">Handlinger</span></th></tr></thead><tbody>
+          ${w.map(l => {
+            const k = R.keyOf(l), b = base.find(x => R.keyOf(x) === k);
+            const cls = !base.length ? '' : !b ? 'added' : b.q !== l.q ? 'changed' : '';
+            return `<tr class="${cls}"><td><span class="sd-it">${icon(P(l.id).kind, 28)}<span>${esc(P(l.id).n)}${cls === 'added' ? ' <span class="tag auto">Lagt til</span>' : cls === 'changed' ? ` <span class="tag">Var ${b.q}</span>` : ''}</span></span></td>
+              <td>${l.owned ? 'Kundens' : `<span class="stepper sm" role="group" aria-label="Antall ${esc(lc(P(l.id).n))}"><button type="button" data-act="sqty" data-id="${r.id}" data-key="${esc(k)}" data-d="-1" aria-label="Én færre" data-fid="sq-${esc(k)}-m">−</button><output>${l.q}</output><button type="button" data-act="sqty" data-id="${r.id}" data-key="${esc(k)}" data-d="1" aria-label="Én til" data-fid="sq-${esc(k)}-p">+</button></span>`}</td>
+              <td class="num">${l.owned ? '–' : kr(P(l.id).p * l.q)}</td>
+              <td>${l.owned ? '' : `<button type="button" class="btn tiny ghost" data-act="srm" data-id="${r.id}" data-key="${esc(k)}" aria-label="Fjern ${esc(lc(P(l.id).n))}" data-fid="srm-${esc(k)}">Fjern</button>`}</td></tr>`;
+          }).join('')}
+          ${removed.map(b => `<tr class="removed"><td><span class="sd-it">${icon(P(b.id).kind, 28)}<span><s>${esc(P(b.id).n)}</s> <span class="tag">Fjernet</span></span></span></td><td>${b.owned ? 'Kundens' : b.q}</td><td class="num"><s>${b.owned ? '–' : kr(P(b.id).p * b.q)}</s></td><td></td></tr>`).join('')}
+          </tbody></table></div>
+          <div class="row-form"><label for="addp" class="sr-only">Legg til produkt</label><select id="addp"><option value="">Legg til produkt …</option>${Object.entries(PRODUCTS).map(([id, p]) => `<option value="${id}">${esc(p.n)} (${kr(p.p)})</option>`).join('')}</select><button type="button" class="btn small secondary" data-act="sadd" data-id="${r.id}">Legg til</button></div>
+          <p class="sd-total">${base.length ? `Kunden valgte ${kr(R.total(base))}. ` : ''}Tilbudet: <strong>${kr(R.total(w))}</strong>${base.length && R.total(w) !== R.total(base) ? ` (${signed(R.total(w) - R.total(base))})` : ''}. Levering ${dateText(del.date)}.</p>
+          ${r.budget && R.total(w) > r.budget ? `<p class="sd-over">${led('warn')}Over budsjettet kunden oppga (${kr(r.budget)}) med ${kr(R.total(w) - r.budget)}. Forklar hvorfor i svaret, eller foreslå noe rimeligere.</p>` : ''}`}
+        </section>
+        <section class="panel sd-reply" aria-labelledby="sdr"><h2 id="sdr">Svar til kunden</h2>
+          <label for="reply" class="sr-only">Melding</label>
+          <textarea id="reply" rows="12" data-act="reply" data-id="${r.id}">${esc(r.reply)}</textarea>
+          <p><button type="button" class="btn link" data-act="redraft" data-id="${r.id}">Lag nytt utkast fra endringene</button></p>
+          ${asking ? `<button type="button" class="btn primary wide" data-act="sendask" data-id="${r.id}">Send spørsmålet til kunden</button>` : `
+          ${!canSend ? `<div class="guard" id="guard">${led('warn')}<div><strong>Tilbudet kan sendes når alt er avklart.</strong><ul>${!w.length ? '<li>Pakken er tom.</li>' : open.map(f => `<li>${esc(f.title)}</li>`).join('')}</ul></div></div>` : ''}
+          <button type="button" class="btn primary wide" data-act="sendoffer" data-id="${r.id}" ${canSend ? '' : 'aria-disabled="true" aria-describedby="guard"'}>Send tilbud</button>`}
+          ${r.status === 'tilbud' || r.status === 'godtatt' ? `<p class="sd-sent">${led('ok')}Tilbud sendt. <a href="#/tilbud/${r.id}">Se tilbudet slik kunden ser det</a></p>` : ''}
+        </section>
+      </div></section>`;
+  }
+
+  function offerView(m) {
+    const r = S.requests.find(x => x.id === m[1]);
+    if (!r || !r.work.length) return go('#/selger');
+    const base = r.lines, w = r.work;
+    const del = R.delivery(w, new Date());
+    return `<section class="offer narrow">
+      <p class="proto-inline">Kundevisning av tilbudet, slik det kommer på e-post og på «Mine sider».</p>
+      <h1 tabindex="-1">Tilbudet ditt, ${esc(r.name.split(' ')[0])}</h1>
+      <div class="offer-msg">${esc(r.reply).replace(/\n/g, '<br>')}</div>
+      <p class="pk-status st-ok">${led('ok')}Kontrollert av en selger</p>
+      <ul class="offer-items">${w.map(l => { const b = base.find(x => R.keyOf(x) === R.keyOf(l)); return `<li class="${!b && base.length ? 'added' : ''}">${icon(P(l.id).kind, 32)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}${!b && base.length ? ' <span class="tag auto">Lagt til av selgeren</span>' : ''}</span><span class="num">${l.owned ? 'Din' : kr(P(l.id).p * l.q)}</span></li>`; }).join('')}
+        ${base.filter(b => !w.some(l => R.keyOf(l) === R.keyOf(b))).map(b => `<li class="removed">${icon(P(b.id).kind, 32)}<span><s>${esc(P(b.id).n)}</s> <span class="tag">Tatt ut av selgeren</span></span><span></span></li>`).join('')}</ul>
+      <div class="co-sum"><p>Levering ${dateText(del.date)}</p><p class="co-total">${kr(R.total(w))}</p></div>
+      ${r.status === 'godtatt' ? `<p class="pk-status st-ok">${led('ok')}Du har godtatt tilbudet.</p>` : `<button type="button" class="btn primary big" data-act="accept" data-id="${r.id}">Godta tilbudet og gå til kassen</button>`}
+      <p class="muted">Lurer du på noe, svarer du bare på e-posten.</p>
+    </section>`;
+  }
+
+  /* ---------- om anbefalingene ---------- */
+  function about() {
+    const GA = [
+      ['view_promotion', 'Kunden ser inngangen til pakkegeneratoren', 'Hvor mange som ser tilbudet'],
+      ['select_promotion', 'Kunden starter veiviseren', 'Andel som starter'],
+      ['view_item_list', 'Kunden ser pakkeforslagene', 'Andel som fullfører veiviseren'],
+      ['select_item', 'Kunden velger et nivå', 'Hvilke nivåer som velges'],
+      ['add_to_cart / remove_from_cart', 'Kunden legger til, bytter eller fjerner deler', 'Hvor mye pakkene justeres'],
+      ['pakkesjekk_varsel', 'Kunden prøver å fjerne en nødvendig del', 'Hvor ofte varselet hindrer en feil'],
+      ['pakkesjekk_fiks', 'Kunden bruker et forslag fra pakkesjekken', 'Hvor ofte forslagene tas i bruk'],
+      ['generate_lead', 'Kunden sender pakken eller et spørsmål til en selger', 'Antall forespørsler og selgertid'],
+      ['tilbud_sendt / tilbud_godtatt', 'Selgeren sender tilbud, og kunden godtar', 'Hvor mange forespørsler som blir salg'],
+      ['begin_checkout / purchase', 'Kunden går til kassen og fullfører', 'Konvertering og ordreverdi'],
+    ];
+    return `<section class="about narrow-wide">
+      <h1 tabindex="-1">Slik fungerer anbefalingene</h1>
+      <p class="lead small">Pakkegeneratoren gjetter ikke. Pakkene er satt sammen av selgere, og en fast regelsjekk kontrollerer at delene passer sammen. Det som ikke kan avgjøres med regler, går til et menneske.</p>
+      <h2>Pakkene</h2>
+      <p>For hvert bruksområde finnes tre pakkemaler, satt sammen av selgerne ut fra det de anbefaler i butikken. Utstyret du har fra før, trekkes fra, og pakkesjekken fyller inn det som da mangler. Produktene i prototypen er generiske, og prisene er eksempler.</p>
+      <h2>Pakkesjekken</h2>
+      <p>Hver regel er skrevet ut på forhånd og testet automatisk. Den samme sjekken brukes på kundesiden og i selgervisningen.</p>
+      <div class="tablewrap"><table class="rules"><thead><tr><th scope="col">Regel</th><th scope="col">Når</th><th scope="col">Hva skjer</th><th scope="col">Nivå</th></tr></thead><tbody>
+        ${R.RULES.map(x => `<tr><td>${x.id}</td><td>${esc(x.when)}</td><td>${esc(x.then)}</td><td><span class="lvl lvl-${x.level}">${{ feil: 'Kan ikke kobles', advarsel: 'Mangler', kontroller: 'Må kontrolleres', info: 'Til info' }[x.level]}</span></td></tr>`).join('')}
+      </tbody></table></div>
+      <h2>Fire statuser</h2>
+      <dl class="statuses">
+        <div><dt>${led('ok')}Sjekket</dt><dd>Delene er kontrollert mot hverandre med reglene over.</dd></div>
+        <div><dt>${led('warn')}Må kontrolleres</dt><dd>Utstyr vi ikke kjenner modellen på, oftest det du har fra før. Vises aldri som godkjent før en selger har sjekket.</dd></div>
+        <div><dt>${led('bad')}Mangler eller passer ikke</dt><dd>Pakken kan ikke kobles sammen slik den er. Du får et forslag til hvordan det fikses.</dd></div>
+        <div><dt>${led('ok')}Kontrollert av selger</dt><dd>En selger har sjekket punktet og svart deg.</dd></div>
+      </dl>
+      <h2>Ingen kunstig intelligens i anbefalingene</h2>
+      <p>Prototypen bruker ingen språkmodell eller annen KI. Alle anbefalinger kommer fra pakkemalene og reglene, så det er alltid mulig å forklare hvorfor en del er med.</p>
+      <h2>Målepunkter</h2>
+      <p>Hendelsene under følger navnene Google Analytics 4 bruker for nettbutikker, slik at gevinstene kan måles etter lansering. I prototypen samles de bare i minnet, så du kan se dem her.</p>
+      <div class="tablewrap"><table class="rules"><thead><tr><th scope="col">Hendelse</th><th scope="col">Når</th><th scope="col">Måler</th></tr></thead><tbody>${GA.map(g => `<tr><td><code>${g[0]}</code></td><td>${g[1]}</td><td>${g[2]}</td></tr>`).join('')}</tbody></table></div>
+      <h3>Hendelser i denne økten (${S.events.length})</h3>
+      <ol class="evlog">${S.events.slice().reverse().slice(0, 30).map(e => `<li><code>${esc(e.name)}</code> <span class="muted">${e.t.toLocaleTimeString('nb-NO')}</span>${Object.keys(e.params).length ? ` <span class="ev-p">${esc(Object.entries(e.params).filter(([k]) => k !== 'items').map(([k, v]) => k + '=' + v).join(', '))}</span>` : ''}</li>`).join('') || '<li class="muted">Ingen ennå.</li>'}</ol>
+    </section>`;
+  }
+
+  /* ---------- eksempeldata for selgervisningen ---------- */
+  function seed() {
+    const mk = (o) => { const r = Object.assign({ resolved: {}, decisions: [], exp: 'litt', notes: {}, owned: new Set(), lines: [], question: '', other: false }, o); r.work = (o.work || r.lines).map(l => Object.assign({}, l)); return r; };
+    const minus = m => new Date(Date.now() - m * 60000);
+    const kariOwned = new Set(['spk']);
+    const amiraOwned = new Set(['pc', 'xlrmic']);
+    const martin = R.buildPackage('studio', 1, new Set(['pc']));
+    const eva = R.buildPackage('pod', 0, new Set(['pc']));
+    return [
+      mk({ id: 'kari', name: 'Kari Bakken', email: 'kari@eksempel.no', received: minus(25), status: 'ny', use: 'live', level: 0, exp: 'nyb', owned: kariOwned,
+        notes: { spk: 'to gamle høyttalere i grendehuset, vet ikke' }, budget: 15000, lines: R.buildPackage('live', 0, kariOwned),
+        question: 'Vi skal ha julebord og quiz i grendehuset for rundt 100 personer. Kan vi bruke høyttalerne som står der?' }),
+      mk({ id: 'sander', name: 'Sander Lie', email: 'sander@eksempel.no', received: minus(130), status: 'ny', other: true, exp: 'litt', budget: 8000,
+        question: 'Vil ta opp trommesettet mitt i garasjen. Har en bærbar PC og noen gamle hodetelefoner. Hva trenger jeg av mikrofoner og lydkort?' }),
+      mk({ id: 'amira', name: 'Amira Hassan', email: 'amira@eksempel.no', received: minus(60 * 20), status: 'arbeid', use: 'stream', level: 1, exp: 'nyb', owned: amiraOwned,
+        notes: { xlrmic: 'kringkastingsmikrofon jeg fikk av en venn' }, budget: 4000, lines: R.buildPackage('stream', 1, amiraOwned), question: '' }),
+      Object.assign(mk({ id: 'martin', name: 'Martin Strand', email: 'martin@eksempel.no', received: minus(60 * 50), status: 'tilbud', use: 'studio', level: 1, owned: new Set(['pc']), budget: 11000, lines: martin }), { reply: 'Hei Martin!\n\nTakk for forespørselen. Jeg har sett over pakken din, og alt passer sammen.\n\nHilsen Ida i butikken' }),
+      mk({ id: 'eva', name: 'Eva Nilsen', email: 'eva@eksempel.no', received: minus(60 * 75), status: 'godtatt', use: 'pod', level: 0, owned: new Set(['pc']), budget: 8000, lines: eva }),
+    ];
+  }
+
+  /* ---------- ruter ---------- */
+  const ROUTES = [
+    [/^#?\/?$/, home], [/^#\/veiviser\/([1-4])$/, wizard], [/^#\/forslag$/, proposalsView], [/^#\/pakke$/, packageView],
+    [/^#\/sporsmal$/, requestForm], [/^#\/sendt\/(\w+)$/, requestSent], [/^#\/kasse$/, checkout], [/^#\/ordre$/, orderDone],
+    [/^#\/selger$/, sellerInbox], [/^#\/selger\/(\w+)$/, sellerDetail], [/^#\/tilbud\/(\w+)$/, offerView], [/^#\/om$/, about],
+  ];
+  function go(h) { if (location.hash === h) render(); else location.hash = h; return null; }
+
+  function shortcut(h) {
+    // Snarveier: #stream, #ansatt, #/pakke/stream/1?har=pc,xlrmic (brukes i rapporten og i de automatiske gjennomgangene)
+    const m = h.match(/^#\/pakke\/(\w+)\/(\d)(?:\?har=([\w,]*))?$/);
+    if (m && USES[m[1]]) {
+      S.use = m[1]; S.level = +m[2]; S.exp = S.exp || 'litt'; S.owned = new Set((m[3] || '').split(',').filter(Boolean)); S.resolved = {}; S.other = false;
+      S.lines = R.buildPackage(S.use, S.level, S.owned); history.replaceState(null, '', '#/pakke'); return true;
+    }
+    const k = h.replace(/^#\/?/, '');
+    if (USES[k]) { S.use = k; S.lines = []; S.level = null; history.replaceState(null, '', '#/veiviser/2'); return true; }
+    if (k === 'ansatt' || k === 'selger/') { history.replaceState(null, '', '#/selger'); return true; }
+    return false;
+  }
+
+  function render() {
+    shortcut(location.hash);
+    const h = location.hash || '#/';
+    const route = ROUTES.find(([re]) => re.test(h));
+    if (!route) { location.hash = '#/'; return; }
+    const newRoute = h !== S.lastRoute;
+    const fid = !newRoute && document.activeElement && document.activeElement.getAttribute('data-fid');
+    const scroll = window.scrollY;
+    const html = route[1](h.match(route[0]));
+    if (html == null) return;
+    app.innerHTML = html;
+    document.body.dataset.view = h.startsWith('#/selger') ? 'selger' : 'kunde';
+    document.querySelectorAll('[data-view-link]').forEach(a => a.setAttribute('aria-current', a.dataset.viewLink === document.body.dataset.view ? 'page' : 'false'));
+    const h1 = $('h1', app);
+    document.title = (h1 ? h1.textContent.trim() + ' – ' : '') + 'Pakkegeneratoren (prototype)';
+    closeGloss();
+    if (newRoute) {
+      S.lastRoute = h;
+      window.scrollTo(0, 0);
+      if (h1 && S.navigated) h1.focus({ preventScroll: true });
+      S.navigated = true;
+    } else {
+      window.scrollTo(0, scroll);
+      const el = fid && app.querySelector(`[data-fid="${CSS.escape(fid)}"]`);
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- tilbakemeldinger ---------- */
+  const live = $('#live'), toastEl = $('#toast');
+  let toastTimer;
+  function say(msg) { live.textContent = ''; setTimeout(() => { live.textContent = msg; }, 30); }
+  function toast(msg, undo) {
+    clearTimeout(toastTimer);
+    toastEl.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button" class="btn small ghost-inv" data-act="undo">Angre</button>' : ''}`;
+    toastEl.hidden = false; S.undo = undo || null; say(msg);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; S.undo = null; }, 7000);
+  }
+  function setLines(L, msg, undoable) {
+    const before = S.lines;
+    S.lines = L;
+    render();
+    if (msg) toast(msg, undoable ? () => { S.lines = before; render(); say('Endringen er angret.'); } : null);
+  }
+
+  /* ---------- dialog ---------- */
+  const dlg = $('#dlg');
+  function confirmDialog(html, onAction) {
+    dlg.innerHTML = html;
+    dlg.onclick = e => { const b = e.target.closest('[data-dlg]'); if (b) { dlg.close(); onAction(b.dataset.dlg); } };
+    dlg.showModal();
+    const first = dlg.querySelector('[autofocus]'); if (first) first.focus();
+  }
+
+  /* ---------- ordliste-popup ---------- */
+  const glossEl = $('#gloss');
+  let glossBtn = null;
+  function openGloss(btn) {
+    if (glossBtn === btn) return closeGloss();
+    closeGloss();
+    const t = btn.dataset.term;
+    glossEl.innerHTML = `<strong>${esc(t)}</strong><p>${esc(GLOSS[t])}</p>`;
+    glossEl.hidden = false;
+    const r = btn.getBoundingClientRect();
+    const w = Math.min(320, window.innerWidth - 24);
+    glossEl.style.width = w + 'px';
+    glossEl.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + window.scrollX - 20)) + 'px';
+    glossEl.style.top = (r.bottom + window.scrollY + 8) + 'px';
+    btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'gloss');
+    glossBtn = btn;
+  }
+  function closeGloss() { if (glossBtn) { glossBtn.setAttribute('aria-expanded', 'false'); glossBtn.removeAttribute('aria-describedby'); } glossBtn = null; glossEl.hidden = true; }
+
+  /* ---------- handlinger ---------- */
+  function resetPackage() { S.lines = R.buildPackage(S.use, S.level, S.owned); S.resolved = {}; S.open = null; S.remembered = new Set(); }
+  function lineByKey(key) { return S.lines.find(l => R.keyOf(l) === key); }
+
+  function tryRemove(key, viaQty) {
+    const l = lineByKey(key); if (!l) return;
+    const p = P(l.id);
+    const impact = R.removalImpact(S.lines, key, ctx());
+    const doRemove = () => { track('remove_from_cart', { item_id: l.id, value: p.p * l.q }); S.open = null; setLines(R.removeLine(S.lines, key), `${p.n} er fjernet.`, true); };
+    if (!impact.length) return doRemove();
+    track('pakkesjekk_varsel', { item_id: l.id, regel: impact.map(f => f.rule).join(',') });
+    const canOwn = !p.caps.djctrl;
+    confirmDialog(`<h2 id="dlg-h">Fjerne ${esc(lc(p.n))}?</h2>
+      <p>${impact.some(f => f.level === 'feil') ? 'Da kan ikke pakken kobles sammen:' : 'Da mangler pakken noe:'}</p>
+      <ul class="dlg-list">${impact.map(f => `<li>${led(f.level === 'feil' ? 'bad' : 'warn')}<div><strong>${esc(f.title)}.</strong> ${esc(f.text)}</div></li>`).join('')}</ul>
+      <div class="dlg-acts"><button type="button" class="btn primary" data-dlg="keep" autofocus>Behold ${esc(lc(p.n))}</button>
+      ${canOwn ? `<button type="button" class="btn secondary" data-dlg="own">Jeg har ${p.cat === 'cable' ? 'kabler' : 'dette'} fra før</button>` : ''}
+      <button type="button" class="btn ghost" data-dlg="remove">Fjern likevel</button></div>`, a => {
+      if (a === 'remove') doRemove();
+      else if (a === 'own') { const L = R.removeLine(S.lines, key); L.push(ownVersion(l.id, l.q)); S.open = null; setLines(L, `Merket som noe du har fra før.`, true); }
+      else { const b = app.querySelector(`[data-fid="${viaQty ? 'minus-' : 'rm-'}${CSS.escape(key)}"]`); if (b) b.focus(); }
+    });
+  }
+
+  const ACT = {
+    start() { track('select_promotion', { promotion_name: 'pakkegenerator' }); S.other = false; },
+    use(el) { const v = el.dataset.v; if (S.use !== v) { S.use = v; S.level = null; S.lines = []; S.resolved = {}; S.owned = new Set([...S.owned].filter(k => OWN_FOR[v].includes(k))); S.budget = null; } S.other = false; go('#/veiviser/2'); },
+    exp(el) { S.exp = el.dataset.v; go('#/veiviser/3'); },
+    nobudget() { S.budget = null; track('select_item', { item_list_name: S.use, budget: 'ingen' }); go('#/forslag'); },
+    toProposals() { go('#/forslag'); },
+    pick(el) { S.level = +el.dataset.v; resetPackage(); track('select_item', { item_list_name: S.use, item_name: USES[S.use].levels[S.level].n }); track('add_to_cart', { value: R.total(S.lines), currency: 'NOK', items: R.itemCount(S.lines) }); go('#/pakke'); },
+    level(el) {
+      const v = +el.dataset.v; if (v === S.level) return;
+      const prev = { level: S.level, lines: S.lines, resolved: S.resolved };
+      const edited = R.signature(S.lines) !== R.signature(R.buildPackage(S.use, S.level, S.owned));
+      S.level = v; resetPackage(); render();
+      toast(`Byttet til ${USES[S.use].levels[v].n}.${edited ? ' Endringene dine i forrige pakke er ikke med.' : ''}`, () => { Object.assign(S, prev); render(); });
+    },
+    fix(el) {
+      const fix = JSON.parse(el.dataset.fix);
+      const L = R.applyFix(S.lines, fix, { auto: 'fix' });
+      track('pakkesjekk_fiks', { item_id: fix.id }); track('add_to_cart', { item_id: fix.id, value: P(fix.id).p * (fix.q || 1), currency: 'NOK' });
+      setLines(L, `${fix.type === 'swap' ? 'Byttet til' : 'La til'} ${lc(P(fix.id).n)}.`, true);
+    },
+    remember(el) { const id = el.dataset.v; S.remembered.add(id); track('add_to_cart', { item_id: id, value: P(id).p, currency: 'NOK' }); setLines(R.applyFix(S.lines, { type: 'add', id, q: 1 }), `La til ${lc(P(id).n)}.`, true); },
+    haveit(el) { const L = S.lines.map(l => Object.assign({}, l)); L.push({ id: el.dataset.id, q: +el.dataset.q, owned: true }); setLines(L, `Merket ${lc(P(el.dataset.id).n)} som noe du har fra før.`, true); },
+    unown(el) {
+      const key = el.dataset.key; const l = lineByKey(key);
+      const L = R.autoComplete(R.removeLine(S.lines, key), ctx());
+      setLines(L, `${P(l.id).n} er tatt ut. Pakkesjekken har fylt inn det som mangler.`, true);
+    },
+    qty(el) {
+      const key = el.dataset.key, d = +el.dataset.d, l = lineByKey(key);
+      if (d < 0 && l.q === 1) return tryRemove(key, true);
+      if (d < 0) {
+        const impact = R.evaluate(R.setQty(S.lines, key, l.q - 1), ctx()).filter(f => f.level === 'feil' || f.level === 'advarsel').length - R.evaluate(S.lines, ctx()).filter(f => f.level === 'feil' || f.level === 'advarsel').length;
+        setLines(R.setQty(S.lines, key, l.q - 1), impact > 0 ? `${P(l.id).n}: ${l.q - 1}. Pakken mangler nå noe, se pakkesjekken.` : null, impact > 0);
+        if (!impact) say(`${P(l.id).n}: ${l.q - 1}`);
+        track('remove_from_cart', { item_id: l.id, value: P(l.id).p });
+      } else { setLines(R.setQty(S.lines, key, l.q + 1)); say(`${P(l.id).n}: ${l.q + 1}`); track('add_to_cart', { item_id: l.id, value: P(l.id).p }); }
+    },
+    remove(el) { tryRemove(el.dataset.key); },
+    swapopen(el) { S.open = S.open === el.dataset.key ? null : el.dataset.key; render(); },
+    swap(el) {
+      const key = el.dataset.key, id = el.dataset.v, sp = swapPreview(S.lines, key, id);
+      S.open = null; track('add_to_cart', { item_id: id, value: P(id).p });
+      setLines(sp.lines, `Byttet til ${lc(P(id).n)}.${sp.added.length ? ' Pakkesjekken la også til ' + sp.added.map(x => lc(P(x.id).n)).join(' og ') + '.' : ''}${sp.dropped.length ? ' ' + sp.dropped.map(k => P(k.split('#')[0]).n).join(' og ') + ' ble fjernet.' : ''}`, true);
+      const t = app.querySelector(`[data-fid="swap-${CSS.escape(id)}"]`) || app.querySelector(`[data-fid="rm-${CSS.escape(id)}"]`); if (t) t.focus();
+    },
+    jump(el, e) { e.preventDefault(); const t = document.getElementById(el.dataset.v); if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); const b = t.querySelector('button, a'); if (b) b.focus({ preventScroll: true }); } },
+    checkout() { track('begin_checkout', { value: R.total(S.lines), currency: 'NOK' }); },
+    'ask-pkg'() { S.other = false; },
+    'ask-other'() { S.other = true; },
+    reset() { Object.assign(S, { remembered: new Set(), use: null, exp: null, owned: new Set(), notes: {}, budget: null, level: null, lines: [], resolved: {}, order: null }); },
+    gloss(el) { openGloss(el); },
+    undo() { if (S.undo) { const u = S.undo; S.undo = null; toastEl.hidden = true; u(); } },
+    tab(el) { S.tab = el.dataset.v; render(); },
+    // selger
+    decide(el) {
+      const r = S.requests.find(x => x.id === el.dataset.id), f = reqFindings(r).find(x => x.rule === el.dataset.rule);
+      const o = sellerOptions(f, r).find(x => x.k === el.dataset.k);
+      if (o.k === 'ask') { r.decisions.push({ rule: f.rule, ask: o.ask }); r.replyAuto = true; render(); return say('Spørsmålet er lagt i svaret til kunden.'); }
+      r.decisions = r.decisions.filter(d => !(d.rule === f.rule && d.ask));
+      if (o.k === 'ok') { r.resolved[f.rule] = 'selger'; r.decisions.push({ rule: f.rule, log: o.log, done: true }); }
+      if (o.k === 'fix') {
+        let L = o.remove ? R.removeLine(r.work, o.remove) : r.work.map(l => Object.assign({}, l));
+        o.add.forEach(([id, q]) => { L = R.applyFix(L, { type: 'add', id, q }); });
+        r.work = R.autoComplete(L, { use: r.use, owned: r.owned, resolved: r.resolved });
+        r.decisions.push({ rule: f.rule, log: o.log, add: o.add, done: true });
+      }
+      r.replyAuto = true; render(); say('Punktet er avklart.');
+    },
+    sfix(el) { const r = S.requests.find(x => x.id === el.dataset.id); r.work = R.applyFix(r.work, JSON.parse(el.dataset.fix)); r.replyAuto = true; render(); },
+    sqty(el) { const r = S.requests.find(x => x.id === el.dataset.id); const l = r.work.find(x => R.keyOf(x) === el.dataset.key); r.work = R.setQty(r.work, el.dataset.key, l.q + (+el.dataset.d)); r.replyAuto = true; render(); },
+    srm(el) { const r = S.requests.find(x => x.id === el.dataset.id); r.work = R.removeLine(r.work, el.dataset.key); r.replyAuto = true; render(); },
+    sadd(el) { const r = S.requests.find(x => x.id === el.dataset.id); const id = $('#addp').value; if (!id) return $('#addp').focus(); r.work = R.applyFix(r.work, { type: 'add', id, q: 1 }); r.replyAuto = true; render(); say(`La til ${lc(P(id).n)}.`); },
+    tpl(el) {
+      const r = S.requests.find(x => x.id === el.dataset.id); const [u, i] = $('#tpl').value.split(':');
+      r.use = u; r.level = +i; r.work = R.fromTemplate(USES[u].levels[+i].items); r.replyAuto = true; render();
+    },
+    redraft(el) { const r = S.requests.find(x => x.id === el.dataset.id); r.replyAuto = true; render(); },
+    sendask(el) { const r = S.requests.find(x => x.id === el.dataset.id); r.status = 'venter'; render(); toast(`Spørsmålet er sendt til ${r.name.split(' ')[0]} (simulert).`); },
+    sendoffer(el) {
+      const r = S.requests.find(x => x.id === el.dataset.id);
+      if (el.getAttribute('aria-disabled') === 'true') { const g = $('#guard'); if (g) { g.classList.remove('pulse'); void g.offsetWidth; g.classList.add('pulse'); } return say('Tilbudet kan ikke sendes ennå. ' + ($('#guard') ? $('#guard').textContent.trim() : '')); }
+      r.status = 'tilbud'; track('tilbud_sendt', { value: R.total(r.work), currency: 'NOK' }); render(); toast(`Tilbudet er sendt til ${r.name.split(' ')[0]} (simulert).`);
+    },
+    accept(el) {
+      const r = S.requests.find(x => x.id === el.dataset.id);
+      r.status = 'godtatt'; track('tilbud_godtatt', { value: R.total(r.work), currency: 'NOK' });
+      S.use = r.use; S.level = r.level; S.owned = new Set(r.owned); S.notes = Object.assign({}, r.notes); S.exp = r.exp || 'litt';
+      S.lines = r.work.map(l => Object.assign({}, l));
+      S.resolved = Object.assign({}, r.resolved); reqFindings(r).forEach(f => { if (f.level === 'kontroller') S.resolved[f.rule] = 'selger'; });
+      S.draft = Object.assign({}, S.draft, { name: r.name, email: r.email });
+      track('begin_checkout', { value: R.total(S.lines), currency: 'NOK' }); go('#/kasse');
+    },
+  };
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { if (glossBtn && !e.target.closest('#gloss')) closeGloss(); return; }
+    const a = ACT[el.dataset.act];
+    if (a) a(el, e);
+  });
+  document.addEventListener('change', e => {
+    const el = e.target;
+    if (el.dataset.act === 'own') { el.checked ? S.owned.add(el.value) : (S.owned.delete(el.value), delete S.notes[el.value]); if (el.value === 'xlrmic' && el.checked) S.owned.delete('usbmic'); if (el.value === 'usbmic' && el.checked) S.owned.delete('xlrmic'); S.budget = null; render(); }
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset.act === 'note') S.notes[el.dataset.k] = el.value;
+    if (el.dataset.act === 'reply') { const r = S.requests.find(x => x.id === el.dataset.id); r.reply = el.value; r.replyAuto = false; }
+    if (el.dataset.act === 'budget') {
+      S.budget = +el.value; $('#budout').textContent = kr(S.budget);
+      $('#budhint').textContent = budgetHint(R.proposals(S.use, S.owned, null), S.budget);
+      const b = app.querySelector('[data-act="toProposals"]'); if (b) b.disabled = false;
+    }
+  });
+  document.addEventListener('submit', e => {
+    e.preventDefault();
+    if (e.target.id === 'reqform') submitRequest(e.target);
+    if (e.target.id === 'coform') submitCheckout(e.target);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && glossBtn) { const b = glossBtn; closeGloss(); b.focus(); } });
+  window.addEventListener('hashchange', render);
+  window.addEventListener('resize', closeGloss);
+
+  S.requests = seed();
+  render();
+  window.__PG_STATE = S; // for de automatiske gjennomgangene
+})();
