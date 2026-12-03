@@ -11,6 +11,7 @@ Kort begrunnelse for hvordan prototypen ser ut og oppfører seg. Brukes som grun
 5. **Tydelig avslutning.** Ordrebekreftelsen svarer først på det kunden lurer på (når kommer det, hvor er bekreftelsen) og gir så koblingsskjemaet til utpakkingen.
 6. **Selgeren ser det som haster.** Forespørsler og bestillinger er samlet i én arbeidsliste med visninger, søk, frist og neste handling, sortert etter frist. Hver sak viser kundens historikk. Dette følger det felles innbokser for kundeservice gjør: felles statuser, frister og hele kundehistorikken på ett sted.
 7. **Like lett å si nei.** Et tilbud har tre like synlige valg: godta, be om endringer eller avslå. Grunnen til et avslag er valgfri, og kunden kan ombestemme seg så lenge tilbudet gjelder. Velger kunden «For dyrt», foreslås et rimeligere tilbud, men avslå-knappen blir stående.
+8. **Det du trenger, der du trenger det.** Hos selgeren står kunden øverst, pakken til venstre og svaret med sendeknappen til høyre, så en sak kan gjøres ferdig uten å lete. I kassen står bestillingen ved siden av skjemaet. I innboksen viser mobilen én ting om gangen: listen, eller e-posten med en tydelig knapp tilbake. Hver e-post har én tydelig hovedknapp.
 
 ## Kilder brukt til inspirasjon
 

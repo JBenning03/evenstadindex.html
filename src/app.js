@@ -192,7 +192,7 @@
       const card = u => {
         const from = Math.min(...u.levels.map((lv, i) => R.total(R.buildPackage(u.key, i, new Set()))));
         return `<button type="button" class="choice${S.use === u.key ? ' sel' : ''}" data-act="use" data-v="${u.key}" aria-pressed="${S.use === u.key}" data-fid="use-${u.key}">
-          <span class="ico">${icon(u.icon, 44)}</span><strong>${esc(u.n)}</strong><span>${esc(u.d)}</span>
+          <span class="ico">${icon(u.icon, 40)}</span><strong>${esc(u.n)}</strong>
           <span class="choice-ex">${esc(USE_FOR[u.key])}</span><span class="choice-from">Fra ${kr(from)}</span></button>`;
       };
       return `${progress(1)}<section class="wz">
@@ -543,11 +543,12 @@
     const del = R.delivery(S.lines, new Date());
     const d = S.draft || {};
     const pickup = R.delivery(S.lines, new Date()).fromSupplier ? del.date : (() => { const x = new Date(); x.setDate(x.getDate() + (x.getDay() === 5 ? 3 : x.getDay() === 6 ? 2 : 1)); return x; })();
-    return `<section class="form-page narrow">
+    const own = S.lines.filter(l => l.owned).length;
+    return `<section class="form-page checkout">
       <p><a href="#/pakke" class="back">Tilbake til pakken</a></p>
       <h1 tabindex="-1">Kassen</h1>
+      <div class="co-grid"><div class="co-main">
       ${st !== 'ok' ? `<div class="note warn">${led(st === 'feil' ? 'bad' : 'warn')}<p>${st === 'kontroller' ? 'Utstyret du har fra før, er ikke kontrollert av en selger. Du kan bestille, men vi anbefaler å ' : 'Pakken mangler noe for å kunne kobles sammen. Du kan bestille, men vi anbefaler å '}<a href="${st === 'kontroller' ? '#/sporsmal' : '#/pakke'}">${st === 'kontroller' ? 'sende den til en selger først' : 'se på pakken igjen'}</a>.</p></div>` : ''}
-      <div class="co-sum"><p><strong>${esc(USES[S.use].short)}: ${esc(USES[S.use].levels[S.level].n)}</strong>, ${R.itemCount(S.lines)} deler</p><p class="co-total">${kr(R.total(S.lines))}</p></div>
       <form id="coform" novalidate>
         <fieldset class="field"><legend>Levering</legend>
           <label class="radio"><input type="radio" name="ship" value="hjem" ${(d.ship || 'hjem') === 'hjem' ? 'checked' : ''}> <span><strong>Hjemlevering</strong> ${dateText(del.date)}</span></label>
@@ -557,7 +558,14 @@
         <div class="field"><label for="c-mail">E-post</label><input id="c-mail" name="email" type="email" autocomplete="email" required value="${esc(d.email || '')}" aria-describedby="e-cmail"><p class="err" id="e-cmail" hidden>Skriv en e-postadresse, for eksempel navn@eksempel.no. Ordrebekreftelsen sendes hit.</p></div>
         <p class="consent">Betaling er ikke med i prototypen. <strong>Ingenting sendes.</strong> Bestillingen lagres bare i denne nettleseren, og ordrebekreftelsen vises i demo-innboksen.</p>
         <button class="btn primary big" type="submit">Fullfør bestillingen</button>
-      </form></section>`;
+      </form></div>
+      <aside class="co-side" aria-labelledby="co-h">
+        <h2 id="co-h">Din bestilling</h2>
+        <p class="co-what">${esc(USES[S.use].short)}: ${esc(USES[S.use].levels[S.level].n)}, ${R.itemCount(S.lines)} deler${own ? `, pluss ${own} du har fra før` : ''}</p>
+        <ul class="co-items">${S.lines.filter(l => !l.owned).map(l => `<li>${ico(P(l.id).kind, 28)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span><span class="num">${kr(P(l.id).p * l.q)}</span></li>`).join('')}</ul>
+        <p class="co-line"><span>Totalt</span><span class="co-total">${kr(R.total(S.lines))}</span></p>
+        <p class="co-fine">14 dagers angrerett. Koblingsskjemaet følger med i ordrebekreftelsen.</p>
+      </aside></div></section>`;
   }
   function submitCheckout(form) {
     const data = Object.fromEntries(new FormData(form).entries());
@@ -689,9 +697,9 @@
     if (!list.length) return `<tr><td colspan="5" class="empty">${q ? `Ingen saker passer «${esc(S.wsQ)}». Søk på navn, e-post, ordrenummer eller produkt.` : 'Ingen saker her. Godt jobbet.'}</td></tr>`;
     return list.map(c => `<tr class="${c.isNew ? 'new' : ''}" data-href="${c.href}">
       <td class="who"><a href="${c.href}">${hl(c.name, q)}</a><small>${hl(c.email, q)}</small></td>
-      <td><span class="kind">${c.kind === 'req' ? 'Forespørsel' : 'Bestilling'}</span><br><small class="muted">${hl(c.what, q)}</small></td>
+      <td class="kd"><span class="kind">${c.kind === 'req' ? 'Forespørsel' : 'Bestilling'}</span><br><small class="muted">${hl(c.what, q)}</small></td>
       <td class="next">${esc(c.next)}<small>${esc(c.statusText)}, ${ago(c.since || c.created)}</small></td>
-      <td>${slaHTML(c)}</td><td class="num">${c.amount ? kr(c.amount) : '–'}</td></tr>`).join('');
+      <td class="due">${slaHTML(c)}</td><td class="num">${c.amount ? kr(c.amount) : '–'}</td></tr>`).join('');
   }
   function sellerInbox() {
     const all = cases(), act = all.filter(VIEWS[0][2]);
@@ -704,7 +712,7 @@
         <div class="ws-head"><h1 tabindex="-1">${esc((VIEWS.find(v => v[0] === cur) || VIEWS[0])[1])}</h1>
           <label class="ws-search"><span class="sr-only">Søk i saker</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="wsq" data-act="wsq" value="${esc(S.wsQ || '')}" placeholder="Søk på kunde, e-post, ordrenr. eller produkt" autocomplete="off"><kbd aria-hidden="true">/</kbd></label></div>
-        <div class="ws-sum"><div><strong>${act.length}</strong><span>krever handling</span></div><div><strong>${late}</strong><span>over fristen (én arbeidsdag)</span></div><div><strong>${kr(all.filter(c => !c.done).reduce((a, c) => a + c.amount, 0))}</strong><span>i arbeid</span></div></div>
+        <div class="ws-sum"><div><strong>${act.length}</strong><span>krever handling</span></div><div><strong>${late}</strong><span>over fristen<span class="hide-m"> (én arbeidsdag)</span></span></div><div><strong>${kr(all.filter(c => !c.done).reduce((a, c) => a + c.amount, 0))}</strong><span>i arbeid</span></div></div>
         <table class="inbox"><thead><tr><th scope="col">Kunde</th><th scope="col">Gjelder</th><th scope="col">Neste handling</th><th scope="col">Frist</th><th scope="col" class="num">Verdi</th></tr></thead>
         <tbody id="caselist">${caseRows()}</tbody></table>
       </div></section>`;
@@ -712,7 +720,7 @@
   function historyHTML(email, curId) {
     const ev = [...cases().filter(c => c.email === email).map(c => ({ at: c.created, html: c.id === curId ? `<span class="cur">${esc(c.kind === 'req' ? 'Forespørsel' : c.what)} (denne)</span>` : `<a href="${c.href}">${esc(c.kind === 'req' ? 'Forespørsel: ' + c.what : c.what)}</a>` })),
       ...S.mails.filter(m => m.to === email).map(m => ({ at: m.at, html: `<a href="#/epost/${m.id}">E-post: ${esc(mailContent(m).subject)}</a>` }))].sort((a, b) => b.at - a.at);
-    return `<h3 class="sd-sub" style="margin-top:18px">Kundehistorikk</h3><ul class="hist">${ev.map(e => `<li><time>${ago(e.at)}</time><span>${e.html}</span></li>`).join('')}</ul>`;
+    return `<details class="hist-d"><summary>Kundehistorikk <span>${ev.length}</span></summary><ul class="hist">${ev.map(e => `<li><time>${ago(e.at)}</time><span>${e.html}</span></li>`).join('')}</ul></details>`;
   }
   function nextActHTML(id) {
     const c = cases().find(x => x.id === id);
@@ -794,11 +802,11 @@
       <div class="sd-grid">
         <section class="panel sd-need" aria-labelledby="sdn"><h2 id="sdn">Kunden</h2>
           <dl>
-            <dt>Gjelder</dt><dd>${r.other ? 'Fritekst, ingen pakke valgt' + (r.seen ? ` (så på pakkene for ${esc(lc(USES[r.seen].short))})` : '') : esc(USES[r.use].n) + ', ' + esc(USES[r.use].levels[r.level].n)}</dd>
-            <dt>Erfaring</dt><dd>${r.exp ? esc(EXP.find(e => e.k === r.exp).n) : 'Ikke oppgitt'}</dd>
-            <dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd>
-            <dt>Budsjett</dt><dd>${r.budget ? kr(r.budget) : 'Ikke oppgitt'}</dd>
-            <dt>E-post</dt><dd>${esc(r.email)}</dd>
+            <div><dt>Gjelder</dt><dd>${r.other ? 'Fritekst, ingen pakke valgt' + (r.seen ? ` (så på pakkene for ${esc(lc(USES[r.seen].short))})` : '') : esc(USES[r.use].n) + ', ' + esc(USES[r.use].levels[r.level].n)}</dd></div>
+            <div><dt>Erfaring</dt><dd>${r.exp ? esc(EXP.find(e => e.k === r.exp).n) : 'Ikke oppgitt'}</dd></div>
+            <div><dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd></div>
+            <div><dt>Budsjett</dt><dd>${r.budget ? kr(r.budget) : 'Ikke oppgitt'}</dd></div>
+            <div><dt>E-post</dt><dd>${esc(r.email)}</dd></div>
           </dl>
           ${r.question ? `<blockquote>${esc(r.question)}</blockquote>` : ''}
           ${historyHTML(r.email, r.id)}
@@ -955,13 +963,13 @@
       <div class="sd-grid ord">
         <section class="panel sd-need" aria-labelledby="odn"><h2 id="odn">Kunden</h2>
           <dl>
-            <dt>Pakke</dt><dd>${esc(USES[o.use].n)}, ${esc(USES[o.use].levels[o.level].n)}</dd>
-            <dt>Levering</dt><dd>${o.ship === 'butikk' ? 'Hentes i butikken' : 'Hjemlevering'}, ${dateText(o.date)}</dd>
-            <dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd>
-            <dt>E-post</dt><dd>${esc(o.email)}</dd>
-            <dt>Bestilt</dt><dd>${ago(o.created)}${o.fromRequest ? ', etter tilbud fra selger' : ''}</dd>
+            <div><dt>Pakke</dt><dd>${esc(USES[o.use].n)}, ${esc(USES[o.use].levels[o.level].n)}</dd></div>
+            <div><dt>Levering</dt><dd>${o.ship === 'butikk' ? 'Hentes i butikken' : 'Hjemlevering'}, ${dateText(o.date)}</dd></div>
+            <div><dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd></div>
+            <div><dt>E-post</dt><dd>${esc(o.email)}</dd></div>
+            <div><dt>Bestilt</dt><dd>${ago(o.created)}${o.fromRequest ? ', etter tilbud fra selger' : ''}</dd></div>
           </dl>
-          ${o.log && o.log.length ? `<h3 class="sd-sub" style="margin-top:18px">Logg</h3><ul class="olog">${o.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${o.log && o.log.length ? `<h3 class="sd-sub sd-log">Logg</h3><ul class="olog">${o.log.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
           ${historyHTML(o.email, o.id)}
         </section>
         <section class="panel sd-pkg" aria-labelledby="odp"><h2 id="odp">Pakken</h2>
@@ -992,6 +1000,7 @@
   function itemsTable(lines) {
     return `<table class="mail-items">${lines.map(l => `<tr><td>${ico(P(l.id).kind, 24)}</td><td>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</td><td class="num">${l.owned ? 'Din' : kr(P(l.id).p * l.q)}</td></tr>`).join('')}</table>`;
   }
+  const cta = (href, label, kind) => `<p class="mail-cta"><a class="btn ${kind || 'primary'} big" href="${esc(href)}">${esc(label)}</a></p>`;
   function mailContent(m) {
     const r = S.requests.find(x => x.id === m.ref), o = S.orders.find(x => x.id === m.ref);
     const first = (r || o || { name: '' }).name.split(' ')[0];
@@ -999,28 +1008,62 @@
       case 'foresporsel': return { subject: 'Vi har mottatt forespørselen din', body: r ? `<p>Hei ${esc(first)}!</p><p>Takk for at du sendte ${r.other ? 'spørsmålet ditt' : 'pakken din'} til oss. En selger ser over ${r.other ? 'det du har skrevet' : 'den'}${r.other ? '' : ' og sjekker utstyret du har fra før'}, og svarer deg vanligvis innen én arbeidsdag.</p>${r.lines.length ? `<p><strong>${esc(USES[r.use].short)}: ${esc(USES[r.use].levels[r.level].n)}</strong></p>${itemsTable(r.lines)}` : `<blockquote>${esc(r.question)}</blockquote>`}<p>Ingenting er bindende før du har godtatt et tilbud.</p>` : '' };
       case 'sporsmal': return { subject: 'Et spørsmål om pakken din', body: `<div class="pre">${esc(m.text || '')}</div>` };
       case 'tilbud': { const items = m.items || (r ? offerLines(r) : []);
-        return { subject: (m.v || 1) > 1 ? 'Nytt tilbud til deg' : 'Tilbudet ditt er klart', body: r ? `<div class="pre">${esc(m.text || r.offerText || r.reply || '')}</div>${itemsTable(items)}<p class="mail-total">Totalt ${kr(R.total(items))}</p><p><a class="btn primary" href="#/tilbud/${r.id}">Se tilbudet og svar</a></p><p class="muted">Tilbudet gjelder i ${OFFER_DAYS} dager. Du kan godta det, be om endringer eller avslå det.</p>` : '' }; }
+        return { subject: (m.v || 1) > 1 ? 'Nytt tilbud til deg' : 'Tilbudet ditt er klart', body: r ? `<div class="pre">${esc(m.text || r.offerText || r.reply || '')}</div>${itemsTable(items)}<p class="mail-total">Totalt ${kr(R.total(items))}</p>${cta('#/tilbud/' + r.id, 'Se tilbudet og svar')}<p class="muted">Tilbudet gjelder i ${OFFER_DAYS} dager. Du kan godta det, be om endringer eller avslå det.</p>` : '' }; }
       case 'endring': return { subject: 'Vi har fått ønsket ditt', body: `<p>Hei ${esc(first)}!</p><p>Takk for svaret. En selger ser på det du skrev, og sender deg et nytt tilbud, vanligvis innen én arbeidsdag.</p><blockquote>${esc(m.text || '')}</blockquote><p class="muted">Tilbudet du har fra før, gjelder til det nye kommer.</p>` };
-      case 'avslatt': return { subject: 'Du har avslått tilbudet', body: `<p>Hei ${esc(first)}!</p><p>Takk for at du ga beskjed. Tilbudet er avslått, og vi sender deg ingen påminnelser om det.</p>${m.until ? `<p>Ombestemmer du deg, kan du fortsatt godta det frem til ${dateText(m.until)}.</p><p><a class="btn ghost" href="#/tilbud/${esc(m.ref)}">Se tilbudet</a></p>` : ''}` };
+      case 'avslatt': return { subject: 'Du har avslått tilbudet', body: `<p>Hei ${esc(first)}!</p><p>Takk for at du ga beskjed. Tilbudet er avslått, og vi sender deg ingen påminnelser om det.</p>${m.until ? `<p>Ombestemmer du deg, kan du fortsatt godta det frem til ${dateText(m.until)}.</p>${cta('#/tilbud/' + m.ref, 'Se tilbudet igjen', 'secondary')}` : ''}` };
       case 'ordre': return { subject: `Ordrebekreftelse ${m.ref}`, body: o ? `<p>Hei ${esc(first)}!</p><p>Takk for bestillingen. Her er det viktigste:</p><div class="mail-facts"><div><span>${o.ship === 'butikk' ? 'Klar til henting' : 'Levering'}</span><strong>${dateText(o.date)}</strong></div><div><span>Ordrenummer</span><strong>${o.id}</strong></div></div>${itemsTable(o.lines)}<p class="mail-total">Totalt ${kr(o.total)}</p><h3>Slik kobler du det opp</h3>${chainHTML(R.chain(o.lines, { use: o.use, owned: o.owned, resolved: o.resolved || {} }), { readonly: true })}<p class="muted">Du har 14 dagers angrerett fra du mottar varene.</p>` : '' };
       case 'sendt': return { subject: `Pakken din er sendt (${m.ref})`, body: o ? `<p>Hei ${esc(first)}!</p><p>Pakken din er på vei og kommer <strong>${dateText(o.date)}</strong>. Sporingslenken kommer fra fraktselskapet.</p><p>Koblingsskjemaet ligger i ordrebekreftelsen hvis du trenger det når du pakker ut.</p>` : '' };
       case 'klar': return { subject: `Pakken er klar til henting (${m.ref})`, body: o ? `<p>Hei ${esc(first)}!</p><p>Pakken din er klar i butikken i Industriveien 4 i Grimstad. Ta med ordrenummeret <strong>${o.id}</strong>.</p>` : '' };
       case 'kontakt': return { subject: 'Vi vil sjekke utstyret ditt før vi sender', body: `<div class="pre">${esc(m.text || '')}</div>` };
-      case 'lagret': return { subject: 'Pakken din er lagret', body: `<p>Her er pakken du satte sammen: <strong>${esc(USES[m.use].short)}, ${esc(USES[m.use].levels[m.level].n)}</strong>, ${kr(m.total)}.</p><p>Lenken åpner akkurat denne pakken igjen, med utstyret du har fra før trukket fra.</p><p><a class="btn primary" href="${esc(m.link)}">Åpne pakken</a></p><p class="muted">Prisene kan ha endret seg når du åpner den igjen.</p>` };
+      case 'lagret': return { subject: 'Pakken din er lagret', body: `<p>Her er pakken du satte sammen: <strong>${esc(USES[m.use].short)}, ${esc(USES[m.use].levels[m.level].n)}</strong>, ${kr(m.total)}.</p><p>Knappen åpner akkurat denne pakken igjen, med utstyret du har fra før trukket fra.</p>${cta(m.link, 'Åpne pakken')}<p class="muted">Prisene kan ha endret seg når du åpner den igjen.</p>` };
       default: return { subject: '', body: '' };
     }
   }
+  // Hvem e-posten gikk til, med navn hvis kunden finnes i forespørslene eller bestillingene.
+  function personFor(email) {
+    const hit = S.requests.find(r => r.email === email) || S.orders.find(o => o.email === email);
+    return hit ? hit.name : email;
+  }
+  const initials = name => name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  function snippet(html) {
+    const t = html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').replace(/\s+([.,!?])/g, '$1').trim().replace(/^Hei [^!]{1,40}!\s*/, '');
+    return t.length > 160 ? t.slice(0, 160) : t;
+  }
+  // Snarvei i demoen: fra e-posten til den samme saken i selgervisningen.
+  function mailCase(m) {
+    if (S.requests.some(r => r.id === m.ref)) return { href: '#/selger/' + m.ref, label: 'Åpne saken som selger' };
+    if (S.orders.some(o => o.id === m.ref)) return { href: '#/selger/ordre/' + m.ref, label: 'Åpne bestillingen som selger' };
+    return null;
+  }
+  const LOGO = '<svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#12604a"/><circle cx="16" cy="16" r="10" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="13" r="2" fill="#fff"/><circle cx="20" cy="13" r="2" fill="#fff"/><circle cx="16" cy="20" r="2" fill="#fff"/></svg>';
   function inbox(m) {
     const id = m && m[1];
     const cur = S.mails.find(x => x.id === id) || null;
     if (cur && !cur.read) cur.read = true;
-    const c = cur ? mailContent(cur) : null;
-    return `<section class="mailbox">
-      <h1 tabindex="-1">Demo-innboks</h1>
-      <p class="muted">E-postene kundene får fra tjenesten. I prototypen sendes de ikke, men vises her. I en ferdig løsning sender Evenstads eget e-postsystem dem.</p>
+    const c = cur ? mailContent(cur) : null, kase = cur ? mailCase(cur) : null;
+    const unread = S.mails.filter(x => !x.read).length;
+    const items = S.mails.map(x => {
+      const cc = mailContent(x), who = personFor(x.to), on = x.id === id;
+      return `<li><a href="#/epost/${x.id}" class="ml${on ? ' cur' : ''}${x.read ? '' : ' unread'}"${on ? ' aria-current="true"' : ''}>
+        <span class="ml-av" aria-hidden="true">${esc(initials(who))}</span>
+        <span class="ml-main"><span class="ml-top"><span class="ml-name">${x.read ? '' : '<span class="sr-only">Ulest: </span>'}${esc(who)}</span><time>${ago(x.at)}</time></span>
+          <strong class="ml-sub">${esc(cc.subject)}</strong><span class="ml-snip">${esc(snippet(cc.body))}</span></span></a></li>`;
+    }).join('');
+    return `<section class="mailbox${cur ? ' has-cur' : ''}">
+      <div class="mb-head"><h1 tabindex="-1">Demo-innboks</h1>
+        <p class="muted">Slik ser e-postene ut for kunden. I prototypen sendes de ikke, men vises her.</p></div>
       <div class="mail-grid">
-        <ul class="mail-list" aria-label="E-poster">${S.mails.map(x => { const cc = mailContent(x); return `<li><a href="#/epost/${x.id}" class="${x.id === id ? 'cur' : ''}${x.read ? '' : ' unread'}" ${x.id === id ? 'aria-current="true"' : ''}><span class="ml-top"><span>${esc(x.to)}</span><time>${ago(x.at)}</time></span><strong>${esc(cc.subject)}</strong></a></li>`; }).join('') || '<li class="muted empty">Ingen e-poster ennå.</li>'}</ul>
-        <article class="mail-view">${c ? `<header class="mail-head"><p class="mail-from"><span class="mail-logo" aria-hidden="true"></span><span><strong>Evenstad Musikk</strong> (konsept) &lt;kundesenter@eksempel.no&gt;<br>Til: ${esc(cur.to)}</span><time>${cur.at.toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' })}</time></p><h2>${esc(c.subject)}</h2></header><div class="mail-body">${c.body}</div><p class="mail-demo">Demo: denne e-posten er ikke sendt.</p>` : `<p class="muted mail-empty">Velg en e-post til venstre.</p>`}</article>
+        <nav class="mail-pane" aria-label="E-poster">
+          <p class="mp-head"><strong>Innboks</strong><span>${S.mails.length} e-poster${unread ? `, ${unread} ${plural(unread, 'ulest', 'uleste')}` : ''}</span></p>
+          <ul class="mail-list">${items || '<li class="mail-none">Ingen e-poster ennå. Send en pakke til en selger, så kommer den første her.</li>'}</ul>
+        </nav>
+        <article class="mail-view"${c ? ' aria-labelledby="mv-h"' : ' aria-label="Ingen e-post valgt"'}>${c ? `
+          <div class="mv-bar"><a href="#/epost" class="btn ghost small mv-back">Innboks</a><span class="mv-demo">Demo: ikke sendt</span>${kase ? `<a class="btn secondary small mv-case" href="${kase.href}">${kase.label}</a>` : ''}</div>
+          <header class="mail-head"><h2 id="mv-h">${esc(c.subject)}</h2>
+            <p class="mail-from">${LOGO}<span><strong>Evenstad Musikk</strong><span class="mf-to">til ${esc(personFor(cur.to))} &lt;${esc(cur.to)}&gt;</span></span><time datetime="${cur.at.toISOString()}">${cur.at.toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time></p></header>
+          <div class="mail-body">${c.body}</div>` : `
+          <div class="mail-empty"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg><p>Velg en e-post for å lese den.</p>${S.mails.length ? `<a class="btn secondary" href="#/epost/${(S.mails.find(x => !x.read) || S.mails[0]).id}">${unread ? 'Les den nyeste uleste' : 'Les den nyeste'}</a>` : ''}</div>`}
+        </article>
       </div></section>`;
   }
 

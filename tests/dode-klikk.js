@@ -1,4 +1,4 @@
-// Kjør: node tests/dode-klikk.js. Klikker på hver knapp og lenke på 24 sider og melder fra om klikk som ikke gjør noe.
+// Kjør: node tests/dode-klikk.js. Klikker på hver knapp og lenke på 27 sider og melder fra om klikk som ikke gjør noe.
 // Finner «døde klikk»: knapper og lenker som ikke endrer noe når man trykker på dem.
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const path = require('path');
@@ -27,6 +27,9 @@ const SETUPS = {
   'jonas': async p => { await p.goto(U + '#/selger/jonas'); },
   'lina': async p => { await p.goto(U + '#/selger/lina'); },
   'epost': async p => { await p.goto(U + '#/epost/mevaordre'); },
+  'epost-liste': async p => { await p.goto(U + '#/epost'); },
+  'epost-mobil': async p => { await p.setViewportSize({ width: 390, height: 844 }); await p.goto(U + '#/epost/mmartin'); },
+  'kasse-full': async p => { await p.goto(U + '#/pakke/stream/1?har=pc'); await p.waitForTimeout(100); await p.click('.pk-sum [data-act=checkout]'); },
   'om': async p => { await p.goto(U + '#/om'); },
 };
 (async () => {
@@ -35,13 +38,13 @@ const SETUPS = {
   for (const [name, setup] of Object.entries(SETUPS)) {
     const ctx0 = await b.newContext({ viewport: { width: 1280, height: 900 } });
     const p0 = await ctx0.newPage(); await setup(p0); await p0.waitForTimeout(250);
-    const n = await p0.evaluate(() => [...document.querySelectorAll('main a[href], main button, header a, footer a, footer button')].filter(e => e.offsetParent !== null).length);
+    const n = await p0.evaluate(() => [...document.querySelectorAll('main a[href], main button, header a, footer a, footer button')].filter(e => e.offsetParent !== null && !e.closest('details:not([open])')).length);
     await ctx0.close();
     for (let i = 0; i < n; i++) {
       const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
       const p = await ctx.newPage(); p.on('pageerror', e => errs.push(name + ': ' + e.message));
       await setup(p); await p.waitForTimeout(200);
-      const info = await p.evaluate(i => { const els = [...document.querySelectorAll('main a[href], main button, header a, footer a, footer button')].filter(e => e.offsetParent !== null); const el = els[i]; if (!el) return null; el.setAttribute('data-crawl', '1'); return { t: (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 50), act: el.dataset.act || '', href: el.getAttribute('href') || '', dis: el.disabled || el.getAttribute('aria-disabled') === 'true', blank: el.target === '_blank' }; }, i);
+      const info = await p.evaluate(i => { const els = [...document.querySelectorAll('main a[href], main button, header a, footer a, footer button')].filter(e => e.offsetParent !== null && !e.closest('details:not([open])')); const el = els[i]; if (!el) return null; el.setAttribute('data-crawl', '1'); return { t: (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 50), act: el.dataset.act || '', href: el.getAttribute('href') || '', dis: el.disabled || el.getAttribute('aria-disabled') === 'true', blank: el.target === '_blank' }; }, i);
       if (!info || info.dis || info.blank || /^https?:/.test(info.href)) { await ctx.close(); continue; }
       const snap = () => p.evaluate(() => [location.hash, document.querySelector('main').innerHTML.length + ':' + document.querySelector('main').innerHTML.slice(0, 2000).length, !!document.querySelector('dialog[open]'), !document.querySelector('#toast').hidden, !document.querySelector('#gloss').hidden, document.activeElement && document.activeElement.id, [...document.querySelectorAll('main textarea, main input')].map(e => e.value).join('¦'), document.querySelector('main').innerHTML].join('|'));
       const before = await snap();

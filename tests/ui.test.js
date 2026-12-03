@@ -307,8 +307,26 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.deepEqual(p.errors, []);
   });
 
+  await t.test('innboksen viser navn og tydelige knapper, og på mobil vises listen og e-posten hver for seg', async () => {
+    const p = await open(browser, '#/epost/mmartin');
+    assert.match(await text(p, '.ml.cur'), /Martin Strand/);
+    assert.match(await text(p, '.mail-body .mail-cta .btn'), /Se tilbudet og svar/);
+    await p.click('.mv-case');
+    await onPage(p, /Martin Strand/);
+    assert.match(await p.evaluate(() => location.hash), /#\/selger\/martin/);
+    const m = await open(browser, '#/epost', { width: 390, height: 844 });
+    assert.equal(await m.locator('.mail-view').isVisible(), false, 'bare listen vises på mobil');
+    await m.click('.ml >> text=Ordrebekreftelse EM-48190');
+    await m.waitForSelector('.mail-head');
+    assert.equal(await m.locator('.mail-pane').isVisible(), false, 'bare e-posten vises når den er åpnet');
+    await m.click('.mv-back');
+    await m.waitForSelector('.mail-pane .ml');
+    assert.equal(await m.locator('.mail-pane').isVisible(), true, 'Innboks-knappen går tilbake til listen');
+    assert.deepEqual([...p.errors, ...m.errors], []);
+  });
+
   await t.test('mobil: ingen sider er bredere enn skjermen', async () => {
-    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/tilbud/martin', '#/tilbud/jonas', '#/selger', '#/selger/kari', '#/selger/jonas', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost/mevaordre', '#/om']) {
+    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/tilbud/martin', '#/tilbud/jonas', '#/selger', '#/selger/kari', '#/selger/jonas', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost', '#/epost/mevaordre', '#/om']) {
       const p = await open(browser, h, { width: 360, height: 780 });
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(w <= 360, `${h}: ${w}px`);
