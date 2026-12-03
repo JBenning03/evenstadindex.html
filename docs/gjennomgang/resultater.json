@@ -632,7 +632,7 @@
       {
         "t": "obs",
         "d": "Øverst på ordrebekreftelsen",
-        "v": "Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen."
+        "v": "Levering / tirsdag 8. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen."
       },
       {
         "t": "obs",
@@ -646,7 +646,7 @@
       {
         "t": "obs",
         "d": "Bestillingen hos selgeren",
-        "v": "EM-49662: D5, status Ny"
+        "v": "EM-49318: D5, status Ny"
       },
       {
         "t": "act",
@@ -663,7 +663,7 @@
       {
         "t": "obs",
         "d": "E-poster til kunden",
-        "v": "Pakken din er sendt (EM-49662), Ordrebekreftelse EM-49662"
+        "v": ""
       }
     ],
     "errors": [],
