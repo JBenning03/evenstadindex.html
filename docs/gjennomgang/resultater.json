@@ -1,0 +1,648 @@
+[
+  {
+    "id": "henrik",
+    "name": "Henrik (22), persona",
+    "actions": 14,
+    "toPackage": 10,
+    "log": [
+      {
+        "t": "act",
+        "d": "Åpner forsiden"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Sett sammen pakken din»"
+      },
+      {
+        "t": "obs",
+        "d": "Valgene for bruk",
+        "v": "Streaming og gaming, Podkast, Hjemmestudio, Band og arrangement, DJ, Noe annet, eller vet ikke helt"
+      },
+      {
+        "t": "act",
+        "d": "Velger «streaming og gaming»"
+      },
+      {
+        "t": "act",
+        "d": "Velger «nybegynner»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «pc eller mac»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «mikrofon med xlr-plugg»"
+      },
+      {
+        "t": "act",
+        "d": "Skriver modell: «vet ikke»"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Neste»"
+      },
+      {
+        "t": "obs",
+        "d": "Prismerker på budsjettskalaen",
+        "v": "Anbefalt 3 286 kr, Pluss 7 548 kr"
+      },
+      {
+        "t": "act",
+        "d": "Setter budsjett til 6000 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Tekst under budsjettet",
+        "v": "Innenfor budsjettet: Anbefalt."
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Vis pakkene»"
+      },
+      {
+        "t": "obs",
+        "d": "Antall pakker vist",
+        "v": 2
+      },
+      {
+        "t": "obs",
+        "d": "Anbefalt pakke",
+        "v": "Anbefalt, 3 286 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Forklaring på at to nivåer ble slått sammen",
+        "v": "Med utstyret du har, ble to av pakkene like. Vi viser derfor bare 2."
+      },
+      {
+        "t": "act",
+        "d": "Velger den anbefalte pakken"
+      },
+      {
+        "t": "obs",
+        "d": "Status for pakken",
+        "v": "Må kontrolleres av en selger"
+      },
+      {
+        "t": "obs",
+        "d": "Mikrofonen hans i koblingsskjemaet",
+        "v": "Må kontrolleres (gul lampe)"
+      },
+      {
+        "t": "act",
+        "d": "Trykker på fagordet «inline-forsterker»"
+      },
+      {
+        "t": "obs",
+        "d": "Forklaring som vises",
+        "v": "inline-forsterker: Liten boks mellom mikrofon og lydkort som gir +25 dB ekstra signal til mikrofoner som gir lite lyd."
+      },
+      {
+        "t": "act",
+        "d": "Sender pakken til en selger"
+      },
+      {
+        "t": "act",
+        "d": "Fyller inn navn og e-post"
+      },
+      {
+        "t": "act",
+        "d": "Sender"
+      },
+      {
+        "t": "obs",
+        "d": "Kvitteringen sier hvor svaret kommer",
+        "v": "Svar på e-post / henrik@eksempel.no / Vanligvis innen én arbeidsdag. I prototypen sendes ingen e-post."
+      }
+    ],
+    "errors": [],
+    "screens": [
+      "henrik-forslag.png",
+      "henrik-pakke.png",
+      "henrik-kvittering.png"
+    ]
+  },
+  {
+    "id": "d1",
+    "name": "D1 (24), hobbymusiker",
+    "actions": 11,
+    "toPackage": 7,
+    "log": [
+      {
+        "t": "act",
+        "d": "Åpner forsiden"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Sett sammen pakken din»"
+      },
+      {
+        "t": "obs",
+        "d": "Valgene for bruk",
+        "v": "Streaming og gaming, Podkast, Hjemmestudio, Band og arrangement, DJ, Noe annet, eller vet ikke helt"
+      },
+      {
+        "t": "act",
+        "d": "Velger «band og arrangement»"
+      },
+      {
+        "t": "act",
+        "d": "Velger «nybegynner»"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Jeg har ingenting av dette»"
+      },
+      {
+        "t": "obs",
+        "d": "Prismerker på budsjettskalaen",
+        "v": "Start 14 742 kr, Anbefalt 25 316 kr, Pluss 40 884 kr"
+      },
+      {
+        "t": "act",
+        "d": "Setter budsjett til 20000 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Tekst under budsjettet",
+        "v": "Innenfor budsjettet: Start."
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Vis pakkene»"
+      },
+      {
+        "t": "obs",
+        "d": "Anbefalt pakke",
+        "v": "Start, 14 742 kr"
+      },
+      {
+        "t": "act",
+        "d": "Velger den anbefalte pakken"
+      },
+      {
+        "t": "act",
+        "d": "Prøver å fjerne mikseren"
+      },
+      {
+        "t": "obs",
+        "d": "Advarsel før fjerning",
+        "v": "Mikrofonene mangler mikser. Mikrofoner kobles til en mikser, som sender lyden videre til høyttalerne. Høyttalerne mangler lydkilde. PA-høyttalerne trenger en mikser eller DJ-kontroller som sender lyd til dem."
+      },
+      {
+        "t": "act",
+        "d": "Fjerner likevel"
+      },
+      {
+        "t": "obs",
+        "d": "Status etter fjerning",
+        "v": "Pakken kan ikke kobles sammen"
+      },
+      {
+        "t": "obs",
+        "d": "Brudd i koblingsskjemaet",
+        "v": "Mikser"
+      },
+      {
+        "t": "act",
+        "d": "Legger mikseren tilbake fra koblingsskjemaet"
+      },
+      {
+        "t": "obs",
+        "d": "Status etter reparasjon",
+        "v": "Alt henger sammen"
+      },
+      {
+        "t": "act",
+        "d": "Fjerner én av fire mikrofonstativer"
+      },
+      {
+        "t": "obs",
+        "d": "Pakkesjekken etter færre stativ",
+        "v": "Pakkesjekk: 1 ting å se på"
+      }
+    ],
+    "errors": [],
+    "screens": [
+      "d1-advarsel.png",
+      "d1-brudd.png"
+    ]
+  },
+  {
+    "id": "d2",
+    "name": "D2 (27), litt erfaren",
+    "actions": 9,
+    "toPackage": 9,
+    "log": [
+      {
+        "t": "act",
+        "d": "Åpner forsiden"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Sett sammen pakken din»"
+      },
+      {
+        "t": "obs",
+        "d": "Valgene for bruk",
+        "v": "Streaming og gaming, Podkast, Hjemmestudio, Band og arrangement, DJ, Noe annet, eller vet ikke helt"
+      },
+      {
+        "t": "act",
+        "d": "Velger «band og arrangement»"
+      },
+      {
+        "t": "act",
+        "d": "Velger «litt erfaren»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «mikrofon med xlr-plugg»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «mikrofonstativ eller -arm»"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Neste»"
+      },
+      {
+        "t": "obs",
+        "d": "Prismerker på budsjettskalaen",
+        "v": "Start 13 203 kr, Anbefalt 23 777 kr, Pluss 39 345 kr"
+      },
+      {
+        "t": "act",
+        "d": "Setter budsjett til 8000 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Tekst under budsjettet",
+        "v": "Den rimeligste komplette pakken koster 13 203 kr. Vi viser den likevel, og en selger kan se etter rimeligere løsninger."
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Vis pakkene»"
+      },
+      {
+        "t": "obs",
+        "d": "Melding når budsjettet er under den rimeligste pakken",
+        "v": "Ingen komplett pakke koster under 8 000 kr. Den rimeligste koster 13 203 kr. Du kan velge den og fjerne det du klarer deg uten (pakken sier fra hvis noe blir nødvendig), eller be en selger finne noe rimeligere."
+      },
+      {
+        "t": "obs",
+        "d": "Antall pakker vist",
+        "v": 3
+      },
+      {
+        "t": "act",
+        "d": "Velger den rimeligste"
+      },
+      {
+        "t": "obs",
+        "d": "Utstyr trukket fra",
+        "v": "Din mikrofon (XLR), Ditt mikrofonstativ"
+      },
+      {
+        "t": "obs",
+        "d": "Totalpris",
+        "v": "13 203 kr"
+      }
+    ],
+    "errors": [],
+    "screens": [
+      "d2-lavt-budsjett.png"
+    ]
+  },
+  {
+    "id": "d3",
+    "name": "D3 (51), erfaren",
+    "actions": 19,
+    "toPackage": 10,
+    "log": [
+      {
+        "t": "act",
+        "d": "Åpner forsiden"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Sett sammen pakken din»"
+      },
+      {
+        "t": "obs",
+        "d": "Valgene for bruk",
+        "v": "Streaming og gaming, Podkast, Hjemmestudio, Band og arrangement, DJ, Noe annet, eller vet ikke helt"
+      },
+      {
+        "t": "act",
+        "d": "Velger «band og arrangement»"
+      },
+      {
+        "t": "act",
+        "d": "Velger «erfaren»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «høyttalere»"
+      },
+      {
+        "t": "act",
+        "d": "Skriver modell: «to eldre PA-kasser»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «instrument»"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Neste»"
+      },
+      {
+        "t": "obs",
+        "d": "Prismerker på budsjettskalaen",
+        "v": "Start 7 762 kr, Anbefalt 15 336 kr, Pluss 30 904 kr"
+      },
+      {
+        "t": "act",
+        "d": "Setter budsjett til 25000 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Tekst under budsjettet",
+        "v": "Innenfor budsjettet: Start og Anbefalt."
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Vis pakkene»"
+      },
+      {
+        "t": "act",
+        "d": "Velger den anbefalte pakken"
+      },
+      {
+        "t": "obs",
+        "d": "Forklaringer er skjult for erfarne",
+        "v": "7 deler har «Hvorfor er den med?» lukket"
+      },
+      {
+        "t": "act",
+        "d": "Åpner «Bytt» på mikseren for å spare penger"
+      },
+      {
+        "t": "obs",
+        "d": "Det rimeligere alternativet",
+        "v": "Analog mikser, 6 kanaler / Samler mikrofonene og styrer volumet ut til høyttalerne. Har fire mikrofoninnganger. / Passer ikke med resten av pakken: 4 mikrofoner og 2 DI-bokser trenger 6 innganger, men mikseren har bare 4. / Passer ikke"
+      },
+      {
+        "t": "act",
+        "d": "Åpner «Bytt» på vokalmikrofonene i stedet"
+      },
+      {
+        "t": "obs",
+        "d": "Alternativ og prisforskjell",
+        "v": "Dynamisk XLR-mikrofon / Robust mikrofon som tar opp stemmen din og lite av rommet rundt, for eksempel PC-vifta og tastaturet. Kobles med XLR-kabel til et lydkort eller en mikser. / Velg / (+2 000 kr)"
+      },
+      {
+        "t": "act",
+        "d": "Bytter til dynamiske XLR-mikrofoner"
+      },
+      {
+        "t": "obs",
+        "d": "Status etter bytte",
+        "v": "Må kontrolleres av en selger"
+      },
+      {
+        "t": "obs",
+        "d": "Høyttalerne hans",
+        "v": "Høyttalerne dine må kontrolleres"
+      },
+      {
+        "t": "act",
+        "d": "Sender til selger"
+      },
+      {
+        "t": "act",
+        "d": "Fyller inn og sender"
+      },
+      {
+        "t": "act",
+        "d": "(Selgeren) åpner forespørselen"
+      },
+      {
+        "t": "obs",
+        "d": "Tilbudsknappen før kontroll",
+        "v": "sperret, med forklaring"
+      },
+      {
+        "t": "act",
+        "d": "(Selgeren) bekrefter at høyttalerne er aktive"
+      },
+      {
+        "t": "act",
+        "d": "(Selgeren) sender tilbud"
+      },
+      {
+        "t": "act",
+        "d": "Åpner tilbudet som kunde"
+      },
+      {
+        "t": "obs",
+        "d": "Tilbudet er merket",
+        "v": "Kontrollert av en selger"
+      }
+    ],
+    "errors": [],
+    "screens": [
+      "d3-bytte-mikser.png",
+      "d3-bytte.png",
+      "d3-tilbud.png"
+    ]
+  },
+  {
+    "id": "d4",
+    "name": "D4, podkast med en venn",
+    "actions": 11,
+    "toPackage": 8,
+    "log": [
+      {
+        "t": "act",
+        "d": "Åpner forsiden"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Sett sammen pakken din»"
+      },
+      {
+        "t": "obs",
+        "d": "Valgene for bruk",
+        "v": "Streaming og gaming, Podkast, Hjemmestudio, Band og arrangement, DJ, Noe annet, eller vet ikke helt"
+      },
+      {
+        "t": "act",
+        "d": "Velger «podkast»"
+      },
+      {
+        "t": "act",
+        "d": "Velger «nybegynner»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «pc eller mac»"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Neste»"
+      },
+      {
+        "t": "obs",
+        "d": "Prismerker på budsjettskalaen",
+        "v": "Start 7 963 kr, Anbefalt 9 061 kr, Pluss 16 738 kr"
+      },
+      {
+        "t": "act",
+        "d": "Setter budsjett til 9000 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Tekst under budsjettet",
+        "v": "Innenfor budsjettet: Start."
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Vis pakkene»"
+      },
+      {
+        "t": "act",
+        "d": "Velger den anbefalte pakken"
+      },
+      {
+        "t": "obs",
+        "d": "Pakken",
+        "v": "2 × Dynamisk XLR-mikrofon, USB-lydkort, 2 innganger, 2 × XLR-kabel, 3 m, Hodetelefonforsterker, 4 utganger, 2 × Lukkede hodetelefoner, 2 × Bordstativ til mikrofon"
+      },
+      {
+        "t": "obs",
+        "d": "Hvordan to får lyd i hodetelefonene",
+        "v": "Lytte Lydkort USB-lydkort, 2 innganger , sjekket Hodetelefonforsterker Hodetelefonforsterker, 4 utganger , sjekket Hodetelefoner × 2 Lukkede hodetelefoner , sjekket"
+      },
+      {
+        "t": "act",
+        "d": "Trykker på «lydkort»"
+      },
+      {
+        "t": "obs",
+        "d": "Forklaring",
+        "v": "lydkort: Boks som kobler mikrofoner og instrumenter til PC-en, og som har utgang til hodetelefoner og høyttalere. Kalles også lydgrensesnitt."
+      },
+      {
+        "t": "act",
+        "d": "Fjerner hodetelefonforsterkeren"
+      },
+      {
+        "t": "obs",
+        "d": "Advarsel",
+        "v": "For få hodetelefonutganger. 2 hodetelefoner, men bare 1 utgang å koble dem i. Alle deltakerne må høre seg selv."
+      },
+      {
+        "t": "act",
+        "d": "Beholder den"
+      }
+    ],
+    "errors": [],
+    "screens": [
+      "d4-podkast.png"
+    ]
+  },
+  {
+    "id": "d5",
+    "name": "D5, vil bli DJ",
+    "actions": 11,
+    "toPackage": 9,
+    "log": [
+      {
+        "t": "act",
+        "d": "Åpner forsiden"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Sett sammen pakken din»"
+      },
+      {
+        "t": "obs",
+        "d": "Valgene for bruk",
+        "v": "Streaming og gaming, Podkast, Hjemmestudio, Band og arrangement, DJ, Noe annet, eller vet ikke helt"
+      },
+      {
+        "t": "act",
+        "d": "Velger «dj»"
+      },
+      {
+        "t": "act",
+        "d": "Velger «nybegynner»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «pc eller mac»"
+      },
+      {
+        "t": "act",
+        "d": "Krysser av for «hodetelefoner»"
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Neste»"
+      },
+      {
+        "t": "obs",
+        "d": "Prismerker på budsjettskalaen",
+        "v": "Start 4 679 kr, Anbefalt 7 179 kr, Pluss 16 767 kr"
+      },
+      {
+        "t": "act",
+        "d": "Setter budsjett til 6000 kr"
+      },
+      {
+        "t": "obs",
+        "d": "Tekst under budsjettet",
+        "v": "Innenfor budsjettet: Start."
+      },
+      {
+        "t": "act",
+        "d": "Trykker «Vis pakkene»"
+      },
+      {
+        "t": "act",
+        "d": "Velger den anbefalte pakken"
+      },
+      {
+        "t": "obs",
+        "d": "Pakken",
+        "v": "DJ-kontroller, 2 kanaler, Lydkabel RCA–jack, 3 m, Dine hodetelefoner, Aktive høyttalere, par (4\")"
+      },
+      {
+        "t": "act",
+        "d": "Går til kassen"
+      },
+      {
+        "t": "act",
+        "d": "Fyller inn navn og e-post og fullfører"
+      },
+      {
+        "t": "obs",
+        "d": "Øverst på ordrebekreftelsen",
+        "v": "Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. I prototypen sendes ingen e-post."
+      },
+      {
+        "t": "obs",
+        "d": "Synlig uten å rulle (skjermhøyde 900 px)",
+        "v": "ja"
+      }
+    ],
+    "errors": [],
+    "screens": [
+      "d5-ordre.png"
+    ]
+  }
+]
