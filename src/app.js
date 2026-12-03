@@ -1,6 +1,18 @@
-/* Pakkegeneratoren – grensesnittet (Vanilla JS, ingen rammeverk).
+/* Pakkegeneratoren – grensesnittet (ren JavaScript, ingen rammeverk).
  * All logikk for kompatibilitet ligger i rules.js. Denne filen viser sidene og håndterer klikk.
- * Prototype: ingenting lagres eller sendes. Alt ligger i minnet til siden lastes på nytt.
+ * Ingenting sendes. Forespørsler, bestillinger og e-poster lagres i nettleseren (localStorage),
+ * slik at kundevisningen og selgervisningen kan vises i hver sin fane.
+ *
+ * Slik er filen bygd opp:
+ *   hjelpere, tilstand og lagring      felles funksjoner og dataene som lagres
+ *   forsiden, veiviseren, forslag       kundens vei fram til en pakke
+ *   pakkesiden                          koblingsskjema, pakkesjekk og deler
+ *   send til selger, kassen             forespørsel og bestilling
+ *   selgerens arbeidsliste og saker     forespørsler, tilbud og bestillinger hos selgeren
+ *   kundens svar på tilbudet            godta, be om endringer eller avslå
+ *   demo-innboks, om anbefalingene      e-postene kunden får, og forklaringen av reglene
+ *   eksempeldata, ruter, render         startdata og hvilken side som vises
+ *   handlinger                          alt som skjer ved klikk (data-act="…" i HTML-en)
  */
 (function () {
   'use strict';
@@ -19,13 +31,8 @@
   const dateText = d => `${DAYS[d.getDay()]} ${d.getDate()}. ${MONTHS[d.getMonth()]}`;
   const lc = R.lc;
   const short = n => n.replace(/\s*\(.*?\)/, '');
-  // Hver produkttype har sin egen farge. Rødt, gult og grønt er holdt av til status.
-  const KIND_CAT = { 'mic': 'mic', 'mic-usb': 'mic', 'mic-broadcast': 'mic', 'mic-condenser': 'mic', interface: 'hub', podmixer: 'hub', mixer: 'hub', dj: 'hub',
-    inline: 'acc', hpamp: 'acc', di: 'acc', pop: 'acc', shield: 'acc', 'cable-xlr': 'cable', 'cable-jack': 'cable', arm: 'stand', deskstand: 'stand',
-    floorstand: 'stand', spkstand: 'stand', headphones: 'hp', monitor: 'spk', pa: 'spk', sub: 'spk', wedge: 'spk', camera: 'video', light: 'video', laptop: 'ext', guitar: 'ext' };
-  const USE_CAT = { stream: 'mic', pod: 'hub', studio: 'acc', live: 'spk', dj: 'hp' };
   const USE_FOR = { stream: 'Twitch, YouTube, Discord og spill', pod: 'Samtaler, intervjuer og lydbøker', studio: 'Sang, gitar, keyboard og egne låter', live: 'Band, kor, taler, quiz og fest', dj: 'Øve hjemme, fest og arrangement' };
-  const ico = (kind, size, cls) => `<span class="ico cat-${KIND_CAT[kind] || 'ext'}${cls ? ' ' + cls : ''}">${icon(kind, size)}</span>`;
+  const ico = (kind, size, cls) => `<span class="ico${cls ? ' ' + cls : ''}">${icon(kind, size)}</span>`;
   const P = id => R.product(id);
   const plural = (n, one, many) => n === 1 ? one : many;
   const ago = d => {
@@ -117,7 +124,7 @@
           const fix = (st === 'mangler' || st === 'kontroller') && n.fix && !opts.readonly
             ? `<button type="button" class="btn tiny ${st === 'mangler' ? 'danger' : 'ghost'}" data-act="fix" data-fix='${esc(JSON.stringify(n.fix))}' data-fid="chfix-${ri}-${i}" aria-label="Legg til ${kr(P(n.fix.id).p * (n.fix.q || 1))}: ${esc(lc(short(P(n.fix.id).n)))}"><span>Legg til</span> <small>${kr(P(n.fix.id).p * (n.fix.q || 1))}</small></button>` : '';
           return `<li class="ch-node st-${st}${i ? ' has-in' : ''}${broken ? ' in-broken' : ''}" style="--i:${(ri * 5) + i}">
-            <span class="ch-ill cat-${KIND_CAT[n.kind || (n.key ? P(n.key.split('#')[0]).kind : 'interface')] || 'ext'}">${icon(n.kind || (n.key ? P(n.key.split('#')[0]).kind : 'interface'), 34)}${led(st === 'ok' || st === 'egen' ? 'ok' : st === 'kontroller' ? 'warn' : st === 'mangler' ? 'bad' : 'off')}</span>
+            <span class="ch-ill">${icon(n.kind || (n.key ? P(n.key.split('#')[0]).kind : 'interface'), 34)}${led(st === 'ok' || st === 'egen' ? 'ok' : st === 'kontroller' ? 'warn' : st === 'mangler' ? 'bad' : 'off')}</span>
             <span class="ch-name">${esc(n.label)}${n.q > 1 ? ` <span class="ch-q">× ${n.q}</span>` : ''}</span>
             <span class="ch-sub">${esc(st === 'egen' && n.status === 'egen' && n.name && !/^Din|^Ditt|^Dine/.test(n.name) ? 'Din: ' + lc(n.name) : n.name)}</span>
             <span class="sr-only">, ${NODE_SR[st] || ''}</span>${fix}</li>`;
@@ -240,7 +247,7 @@
         <span class="wz-nav-r"><button type="button" class="btn link" data-act="nobudget">Vis pakkene uten budsjett</button>
         <button type="button" class="btn primary" data-act="toProposals" ${S.budget == null ? 'disabled' : ''}>Vis pakkene</button></span></div></section>`;
   }
-  // «Pakken din så langt»: forhåndsvisning som fylles mens kunden svarer (som i de beste konfiguratorene).
+  // «Pakken din så langt»: forhåndsvisning som fylles ut mens kunden svarer.
   function previewHTML() {
     if (!S.use) return `<aside class="preview" id="preview" aria-label="Pakken din så langt"><h2>Pakken din så langt</h2>
       <p class="pv-empty">Velg hva du skal bruke utstyret til, så bygger vi pakken her mens du svarer.</p>
@@ -378,7 +385,7 @@
     const open = S.open === key;
     const why = S.exp === 'erf' ? `<details class="it-why"><summary>Hvorfor er den med?</summary><p>${gl(p.why || '')}</p></details>` : (p.why ? `<p class="it-why">${gl(p.why)}</p>` : '');
     return `<li class="it${l.owned ? ' owned' : ''}${l.auto ? ' auto' : ''}" id="it-${esc(key.replace('#', '-'))}">
-      <div class="it-ill cat-${KIND_CAT[p.kind] || 'ext'}">${icon(p.kind, 56)}${led(st)}</div>
+      <div class="it-ill">${icon(p.kind, 56)}${led(st)}</div>
       <div class="it-body">
         <div class="it-top"><h3>${l.q > 1 ? `<span class="qty-n">${l.q} ×</span> ` : ''}${esc(p.n)}</h3>
           <p class="it-price">${l.owned ? 'Har fra før' : kr(p.p * l.q)}${!l.owned && l.q > 1 ? `<small>${kr(p.p)} stk.</small>` : ''}</p></div>
@@ -674,7 +681,7 @@
   }
   const hl = (t, q) => { const e = esc(t); if (!q) return e; const i = e.toLowerCase().indexOf(esc(q).toLowerCase()); return i < 0 ? e : e.slice(0, i) + '<mark>' + e.slice(i, i + esc(q).length) + '</mark>' + e.slice(i + esc(q).length); };
   function caseRows() {
-    const view = VIEWS.find(v => v.id === S.wsView) || VIEWS.find(v => v[0] === (S.wsView || 'handling')) || VIEWS[0];
+    const view = VIEWS.find(v => v[0] === (S.wsView || 'handling')) || VIEWS[0];
     const q = (S.wsQ || '').trim().toLowerCase();
     let list = cases().filter(view[2]);
     if (q) list = cases().filter(c => [c.name, c.email, c.id, c.what, c.text, c.next].join(' ').toLowerCase().includes(q));
@@ -780,7 +787,6 @@
     const canSend = !open.length && w.length && !unchanged;
     const del = w.length ? R.delivery(w, new Date()) : null;
     return `<section class="seller sd">
-      ${sellerNav('req')}
       <p><a href="#/selger" class="back">Arbeidslisten</a></p>
       <div class="sd-head"><h1 tabindex="-1">${esc(r.name)}</h1><span class="rs rs-${r.status}">${RSTAT[r.status]}</span></div>
       ${nextActHTML(r.id)}
@@ -836,6 +842,8 @@
       </div></section>`;
   }
 
+  /* ---------- kundens svar på tilbudet ----------
+   * Tre like synlige valg: godta, be om endringer eller avslå. Grunnen til et avslag er valgfri. */
   const CHANGE_PREFILL = { pris: 'Kan tilbudet bli rimeligere? ', passer_ikke: 'Pakken passer ikke helt, fordi ' };
   const CHANGE_SUGG = [['Lavere pris', 'Kan det bli rimeligere?'], ['Har noe fra før', 'Jeg har allerede'], ['Bytte en del', 'Kan jeg få en annen'], ['Flere personer', 'Vi blir flere enn jeg skrev, så vi trenger utstyr til']];
   function offerView(m) {
@@ -927,9 +935,6 @@
     render(); toast('Ønsket er sendt. Du får et nytt tilbud på e-post.');
   }
 
-  /* ---------- selgerens navigasjon ---------- */
-  function sellerNav() { return ''; }
-
   /* ---------- bestillinger hos selgeren ---------- */
   const OSTAT = { ny: 'Ny', venter: 'Venter på kunde', plukket: 'Plukket', sendt: 'Sendt', klar: 'Klar til henting' };
   const orderFindings = o => R.evaluate(o.lines, { use: o.use, owned: o.owned, resolved: o.resolved || {} });
@@ -944,7 +949,6 @@
     const canShip = !open.length;
     const next = o.status === 'ny' || o.status === 'venter' ? 'plukk' : o.status === 'plukket' ? (o.ship === 'butikk' ? 'klar' : 'send') : null;
     return `<section class="seller sd">
-      ${sellerNav('ord')}
       <p><a href="#/selger" class="back">Arbeidslisten</a></p>
       <div class="sd-head"><h1 tabindex="-1">${o.id}: ${esc(o.name)}</h1><span class="rs rs-${o.status}">${OSTAT[o.status]}</span></div>
       ${nextActHTML(o.id)}
@@ -1012,7 +1016,6 @@
     if (cur && !cur.read) cur.read = true;
     const c = cur ? mailContent(cur) : null;
     return `<section class="mailbox">
-      ${document.body.dataset.view === 'selger' ? sellerNav() : ''}
       <h1 tabindex="-1">Demo-innboks</h1>
       <p class="muted">E-postene kundene får fra tjenesten. I prototypen sendes de ikke, men vises her. I en ferdig løsning sender Evenstads eget e-postsystem dem.</p>
       <div class="mail-grid">

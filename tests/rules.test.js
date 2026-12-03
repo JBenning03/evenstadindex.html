@@ -64,7 +64,7 @@ test('R3: nok mikrofoninnganger', () => {
   assert.equal(fires(L({ dynmic: 6, iface4: 1, xlr3: 6, desk: 6 }), 'pod', 'R3').fix, null, 'ingen pakke-del har plass til seks: ingen gjetting');
   silent(L({ dynmic: 2, iface2: 1, xlr3: 2, desk: 2 }), 'pod', 'R3');
   silent([own('egen_iface'), ...L({ dynmic: 4, xlr3: 4, desk: 4 })], 'pod', 'R3');
-  // Funnet i den KI-simulerte gjennomgangen (D3): DI-boksene bruker også innganger på mikseren.
+  // Funnet i den skriptede gjennomgangen (D3): DI-boksene bruker også innganger på mikseren.
   const band = L({ vocmic: 4, mix6: 1, xlr6: 4, micst: 4, di: 2, pa12: 2, spkcab: 2 });
   const f2 = fires(band, 'live', 'R3');
   assert.match(f2.text, /4 mikrofoner og 2 DI-bokser trenger 6 innganger/);

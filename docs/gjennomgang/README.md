@@ -1,6 +1,6 @@
-# KI-simulert gjennomgang av prototypen
+# Skriptet gjennomgang av prototypen
 
-> **Dette er ikke en brukertest med ekte personer.** Scenarioene under er skrevet med hjelp av en KI-assistent ut fra personaen Henrik og profilene til deltakerne i gruppas brukertest (D1–D5). Et skript (`tests/gjennomgang.js`) har utført stegene i en ekte nettleser, talt handlinger, tatt skjermbilder og notert hva prototypen viste. Gjennomgangen viser om prototypen oppfører seg slik spesifikasjonen sier for disse profilene. Den kan ikke si noe om hva ekte brukere forstår, føler eller ville valgt.
+> **Dette er ikke en brukertest med ekte personer.** Scenarioene under er skrevet ut fra personaen Henrik og profilene til deltakerne i gruppas brukertest (D1–D5). Et skript (`tests/gjennomgang.js`) har utført stegene i en ekte nettleser, talt handlinger, tatt skjermbilder og notert hva prototypen viste. Gjennomgangen viser om prototypen oppfører seg slik spesifikasjonen sier for disse profilene. Den kan ikke si noe om hva ekte brukere forstår, føler eller ville valgt.
 
 Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av skriptet.
 
@@ -204,11 +204,11 @@ Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
    - *Observert:* Øverst på ordrebekreftelsen: **Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen.**
    - *Observert:* Synlig uten å rulle (skjermhøyde 900 px): **ja**
 13. (Selgeren) åpner bestillingen
-   - *Observert:* Bestillingen hos selgeren: **EM-49066: D5, status Ny**
+   - *Observert:* Bestillingen hos selgeren: **EM-49662: D5, status Ny**
 14. (Selgeren) merker pakken som plukket
 15. (Selgeren) sender pakken
 16. Åpner demo-innboksen
-   - *Observert:* E-poster til kunden: **Pakken din er sendt (EM-49066), Ordrebekreftelse EM-49066**
+   - *Observert:* E-poster til kunden: **Pakken din er sendt (EM-49662), Ordrebekreftelse EM-49662**
 
 ![D5, vil bli DJ: d5-ordre.png](d5-ordre.png)
 ![D5, vil bli DJ: d5-innboks.png](d5-innboks.png)
