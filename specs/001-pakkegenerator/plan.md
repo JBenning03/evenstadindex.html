@@ -36,9 +36,13 @@ index.html
 | `levelDiff(prev, cur)` | Hva man får mer på et nivå enn på nivået under. |
 | `delivery(lines, dato)` | To virkedager fra lager, fem hvis noe sendes fra leverandør. |
 
+## Lagring i prototypen
+
+Forespørsler, bestillinger og e-poster ligger i `localStorage`, slik at alle faner i samme nettleser ser det samme. Når én fane lagrer, får de andre en `storage`-hendelse og tegner siden på nytt. Kundens pågående pakke ligger i `sessionStorage`, så den overlever at siden lastes på nytt, men følger fanen. Ingenting sendes til noen server. I drift erstattes dette av Evenstads ordre- og e-postsystem.
+
 ## Ruter
 
-`#/`, `#/veiviser/1–4`, `#/forslag`, `#/pakke`, `#/sporsmal`, `#/sendt/:id`, `#/kasse`, `#/ordre`, `#/selger`, `#/selger/:id`, `#/tilbud/:id`, `#/om`. Snarveien `#/pakke/<bruk>/<nivå>?har=pc,xlrmic` bygger en pakke direkte og brukes i demo og tester.
+`#/`, `#/veiviser/1–4`, `#/forslag`, `#/pakke`, `#/sporsmal`, `#/sendt/:id`, `#/kasse`, `#/ordre`, `#/selger`, `#/selger/:id`, `#/selger/ordre`, `#/selger/ordre/:id`, `#/tilbud/:id`, `#/epost`, `#/epost/:id`, `#/om`. Snarveien `#/pakke/<bruk>/<nivå>?har=pc,xlrmic` bygger en pakke direkte og brukes i demo og tester.
 
 ## Målepunkter
 
@@ -52,6 +56,7 @@ Navnene følger anbefalte hendelser for netthandel i Google Analytics 4, pluss e
 | `pakkesjekk_varsel`, `pakkesjekk_fiks` | Advarsel ved fjerning, forslag tatt i bruk | Feilkjøp som unngås |
 | `generate_lead` | Pakken sendes til en selger | Forespørsler og selgertid |
 | `tilbud_sendt`, `tilbud_godtatt` | Selgeren sender tilbud, kunden godtar | Forespørsler som blir salg |
+| `pakke_sendt` | Selgeren sender bestillingen | Tid fra bestilling til sending |
 | `begin_checkout`, `purchase` | Kassen og fullført ordre | Konvertering og ordreverdi |
 
 ## Beslutninger

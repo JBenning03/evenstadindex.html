@@ -7,8 +7,8 @@ Siste kjøring: 3. desember 2026. Alt under kan kjøres på nytt med kommandoene
 | Kontroll | Resultat |
 | --- | --- |
 | Regeltester (`tests/rules.test.js`) | 29 av 29 bestått. Hver regel R1–R15 slår til når den skal, ikke ellers, og forslaget løser problemet. Alle 15 pakkemaler er uten feil, og det samme gjelder 744 pakker bygget med alle 248 kombinasjoner av eget utstyr på alle tre nivåer. |
-| Nettlesertester (`tests/ui.test.js`) | 10 av 10 bestått i Chromium, kjørt fem ganger på rad uten ustabile resultater. |
-| Tilgjengelighet (axe-core 4, WCAG 2.1 A og AA) | Ingen funn på ti sider og tilstander: forside, veiviser steg 1 og 3, forslag, pakke, send til selger, kasse, selgerinnboks, selgerdetalj og «Slik fungerer anbefalingene». |
+| Nettlesertester (`tests/ui.test.js`) | 13 av 13 bestått i Chromium, kjørt tre ganger på rad uten ustabile resultater. Blant dem: kunde og selger i hver sin fane, bestilling hos selgeren og e-post til kunden. |
+| Tilgjengelighet (axe-core 4, WCAG 2.1 A og AA) | Ingen funn på 13 sider og tilstander: forside, veiviser steg 1 og 3, forslag, pakke, send til selger, kasse, forespørsler, forespørsel, bestillinger, bestilling, demo-innboks og «Slik fungerer anbefalingene». |
 | Mobil | Ingen sider er bredere enn 360 px. Koblingsskjemaet legger seg loddrett. |
 | Konsollfeil | Ingen i noen av testene eller i gjennomgangen. |
 | KI-simulert gjennomgang (`tests/gjennomgang.js`) | Seks profiler gjennomført uten feil. Fire svakheter funnet og rettet (se under). |
@@ -26,7 +26,7 @@ Kontrollene sier at prototypen gjør det spesifikasjonen sier. De sier ikke om e
 | T5 Ville bytte deler | «Bytt» med prisforskjell, hva pakkesjekken legger til eller fjerner, og alternativer som ikke passer, med grunnen. | F10 | ui: bytte, gjennomgang D3 |
 | T6 Fagord ble ikke forstått | Fagord kan trykkes på og forklares der de står. Nybegynnere får forklaring til hver del. | F11 | ui: fagord, gjennomgang Henrik, D4 |
 | T7 Levering og e-post ble oversett | Dato og e-post i to tydelige felt øverst på ordrebekreftelsen, synlige uten å rulle. | F16 | ui: Kari, gjennomgang D5 |
-| Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. | F13, F14 | ui: forespørsel, Kari, gjennomgang D3 |
+| Veileder: la en selger svare | Selgervisning med kontroll, endringer, svarutkast og sperre mot å sende før alt er avklart. Bestillinger plukkes og sendes av selgeren, og kunden får e-post. | F13, F14, F20, F21 | ui: forespørsel, Kari, kjøp gir bestilling, gjennomgang D3 og D5 |
 
 ## KI-simulert gjennomgang
 
@@ -39,7 +39,7 @@ Gjennomgangen er **ikke en brukertest med ekte personer**. Scenarioene er skreve
 | D2, live, eget utstyr, 8 000 kr | 9 | Fikk se den rimeligste pakken (13 203 kr) med forklaring og tilbud om hjelp fra selger, ikke «Ingen pakke». |
 | D3, live, erfaren, egne høyttalere | 10 | Byttet mikrofoner. Selgeren kunne ikke sende tilbud før høyttalerne var kontrollert. |
 | D4, podkast for to, 9 000 kr | 8 | Fikk hodetelefonforsterker med, og advarsel da den ble fjernet. |
-| D5, DJ, 6 000 kr | 9 | Fant DJ, kjøpte Start og så leveringsdato og e-post øverst på bekreftelsen. |
+| D5, DJ, 6 000 kr | 9 | Fant DJ, kjøpte Start og så leveringsdato og e-post øverst på bekreftelsen. Selgeren sendte pakken, og kunden fikk ordrebekreftelse og «pakken er sendt» i innboksen. |
 
 ### Svakheter gjennomgangen fant, og som er rettet
 
@@ -56,8 +56,9 @@ Gjennomgangen er **ikke en brukertest med ekte personer**. Scenarioene er skreve
 | B2 | Teste selgervisningen med en selger i butikken | Veilederen foreslo det. Arbeidsflyten og svartiden «innen én arbeidsdag» er antakelser. |
 | B3 | Ekte produktdata, priser og lager fra Evenstads produktfeed | Prototypen bruker generiske produkter og eksempelpriser. |
 | B4 | Et enkelt verktøy der selgerne vedlikeholder pakkemalene | Pakkene må følge sortimentet. |
-| B5 | Sende og lagre forespørsler med samtykke, og koble til kundesenterets e-post | Kreves for drift og for personvernet. |
+| B5 | Sende ekte e-post og lagre forespørsler og bestillinger på server med samtykke, koblet til kundesenterets e-post og ordresystemet | Prototypen lagrer bare i nettleseren og viser e-postene i en demo-innboks. |
 | B6 | Koble målepunktene til GA4 med samtykke | Gevinstene må kunne måles. |
 | B7 | Tilpasse nivåbeskrivelsen når eget utstyr er trukket fra | For eksempel står «Med studiomonitorer» selv om kunden bruker egne høyttalere. |
 | B8 | Flere regler: passive høyttalere og forsterker, kabellengder, strøm, hodetelefoner med høy impedans | Dekker flere av de vanlige feilkjøpene. |
 | B9 | Teste manuelt i Safari og Firefox og med skjermleser (VoiceOver, NVDA) | Automatiske tester er gjort i Chromium. |
+| B10 | En KI-assistent som tolker kundens fritekst og forklarer anbefalingene, mens reglene fortsatt avgjør | Veikartet beskriver denne arbeidsdelingen. Krever en språkmodell og testing av svarene. |

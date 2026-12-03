@@ -125,7 +125,7 @@ const SCENARIOS = [
   },
   {
     id: 'd5', name: 'D5, vil bli DJ', profile: 'Nybegynner. Har PC og hodetelefoner. Valgte «live» i brukertesten fordi DJ manglet. Budsjett rundt 6 000 kr.',
-    goal: 'Kjøpe et DJ-oppsett og vite når det kommer.',
+    goal: 'Kjøpe et DJ-oppsett og vite når det kommer. Selgeren sender pakken.',
     async run(s) {
       await s.start();
       await s.wizard({ use: 'dj', exp: 'nyb', own: ['pc', 'hp'], budget: 6000 });
@@ -136,6 +136,13 @@ const SCENARIOS = [
       await s.observe('Øverst på ordrebekreftelsen', () => document.querySelector('.keyfacts').innerText.replace(/\n+/g, ' / '));
       await s.observe('Synlig uten å rulle (skjermhøyde 900 px)', () => document.querySelector('.keyfacts').getBoundingClientRect().bottom < 900 ? 'ja' : 'nei');
       await s.shot('ordre', 'main');
+      await s.act('(Selgeren) åpner bestillingen', p => p.click('text=Åpne bestillingen som selger'), /EM-/);
+      await s.observe('Bestillingen hos selgeren', () => document.querySelector('h1').textContent + ', status ' + document.querySelector('.rs').textContent);
+      await s.act('(Selgeren) merker pakken som plukket', p => p.click('[data-act=ostep][data-v=plukket]'));
+      await s.act('(Selgeren) sender pakken', p => p.click('[data-act=ostep][data-v=sendt]'));
+      await s.act('Åpner demo-innboksen', p => p.click('.mail-link'), /Demo-innboks/);
+      await s.observe('E-poster til kunden', () => [...document.querySelectorAll('.mail-list li')].filter(li => li.textContent.includes('d5@eksempel.no')).map(li => li.querySelector('strong').textContent).join(', '));
+      await s.shot('innboks', 'main');
     },
   },
 ];
@@ -155,7 +162,7 @@ class Session {
     this.screens.push(file);
   }
   async wizard({ use, exp, own, note, budget }) {
-    await this.act('Trykker «Sett sammen pakken din»', p => p.click('main a.btn.primary'), /Hva skal du bruke/);
+    await this.act('Trykker «Sett sammen pakken din»', p => p.click('[data-act=start]'), /Hva skal du bruke/);
     await this.observe('Valgene for bruk', () => [...document.querySelectorAll('.choice strong')].map(x => x.textContent).join(', '));
     await this.act(`Velger «${useName(use)}»`, p => p.click(`[data-act=use][data-v=${use}]`), /Hvor mye vet du/);
     await this.act(`Velger «${expName(exp)}»`, p => p.click(`[data-act=exp][data-v=${exp}]`), /Har du noe/);

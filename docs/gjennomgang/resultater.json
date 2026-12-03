@@ -113,7 +113,7 @@
       {
         "t": "obs",
         "d": "Kvitteringen sier hvor svaret kommer",
-        "v": "Svar på e-post / henrik@eksempel.no / Vanligvis innen én arbeidsdag. I prototypen sendes ingen e-post."
+        "v": "Svar på e-post / henrik@eksempel.no / Vanligvis innen én arbeidsdag. Kvitteringen ligger allerede i demo-innboksen."
       }
     ],
     "errors": [],
@@ -558,7 +558,7 @@
   {
     "id": "d5",
     "name": "D5, vil bli DJ",
-    "actions": 11,
+    "actions": 15,
     "toPackage": 9,
     "log": [
       {
@@ -632,17 +632,44 @@
       {
         "t": "obs",
         "d": "Øverst på ordrebekreftelsen",
-        "v": "Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. I prototypen sendes ingen e-post."
+        "v": "Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen."
       },
       {
         "t": "obs",
         "d": "Synlig uten å rulle (skjermhøyde 900 px)",
         "v": "ja"
+      },
+      {
+        "t": "act",
+        "d": "(Selgeren) åpner bestillingen"
+      },
+      {
+        "t": "obs",
+        "d": "Bestillingen hos selgeren",
+        "v": "EM-49319: D5, status Ny"
+      },
+      {
+        "t": "act",
+        "d": "(Selgeren) merker pakken som plukket"
+      },
+      {
+        "t": "act",
+        "d": "(Selgeren) sender pakken"
+      },
+      {
+        "t": "act",
+        "d": "Åpner demo-innboksen"
+      },
+      {
+        "t": "obs",
+        "d": "E-poster til kunden",
+        "v": "Pakken din er sendt (EM-49319), Ordrebekreftelse EM-49319"
       }
     ],
     "errors": [],
     "screens": [
-      "d5-ordre.png"
+      "d5-ordre.png",
+      "d5-innboks.png"
     ]
   }
 ]

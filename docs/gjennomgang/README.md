@@ -13,7 +13,7 @@ Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
 | D2 (27), litt erfaren | Se hva hun får for pengene. | 9 | 9 | ingen |
 | D3 (51), erfaren | Bytte deler og få bekreftet at høyttalerne hans passer. | 10 | 19 | ingen |
 | D4, podkast med en venn | Forstå hva delene gjør, og at begge kan høre seg selv. | 8 | 11 | ingen |
-| D5, vil bli DJ | Kjøpe et DJ-oppsett og vite når det kommer. | 9 | 11 | ingen |
+| D5, vil bli DJ | Kjøpe et DJ-oppsett og vite når det kommer. Selgeren sender pakken. | 9 | 15 | ingen |
 
 «Handlinger» er klikk, avkrysninger og utfylte felt, talt fra forsiden.
 
@@ -47,7 +47,7 @@ Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
 13. Sender pakken til en selger
 14. Fyller inn navn og e-post
 15. Sender
-   - *Observert:* Kvitteringen sier hvor svaret kommer: **Svar på e-post / henrik@eksempel.no / Vanligvis innen én arbeidsdag. I prototypen sendes ingen e-post.**
+   - *Observert:* Kvitteringen sier hvor svaret kommer: **Svar på e-post / henrik@eksempel.no / Vanligvis innen én arbeidsdag. Kvitteringen ligger allerede i demo-innboksen.**
 
 ![Henrik (22), persona: henrik-forslag.png](henrik-forslag.png)
 ![Henrik (22), persona: henrik-pakke.png](henrik-pakke.png)
@@ -183,7 +183,7 @@ Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
 
 **Profil:** Nybegynner. Har PC og hodetelefoner. Valgte «live» i brukertesten fordi DJ manglet. Budsjett rundt 6 000 kr.
 
-**Mål:** Kjøpe et DJ-oppsett og vite når det kommer.
+**Mål:** Kjøpe et DJ-oppsett og vite når det kommer. Selgeren sender pakken.
 
 1. Åpner forsiden
 2. Trykker «Sett sammen pakken din»
@@ -201,7 +201,14 @@ Kjørt 3. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
    - *Observert:* Pakken: **DJ-kontroller, 2 kanaler, Lydkabel RCA–jack, 3 m, Dine hodetelefoner, Aktive høyttalere, par (4")**
 11. Går til kassen
 12. Fyller inn navn og e-post og fullfører
-   - *Observert:* Øverst på ordrebekreftelsen: **Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. I prototypen sendes ingen e-post.**
+   - *Observert:* Øverst på ordrebekreftelsen: **Levering / mandag 7. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen.**
    - *Observert:* Synlig uten å rulle (skjermhøyde 900 px): **ja**
+13. (Selgeren) åpner bestillingen
+   - *Observert:* Bestillingen hos selgeren: **EM-49319: D5, status Ny**
+14. (Selgeren) merker pakken som plukket
+15. (Selgeren) sender pakken
+16. Åpner demo-innboksen
+   - *Observert:* E-poster til kunden: **Pakken din er sendt (EM-49319), Ordrebekreftelse EM-49319**
 
 ![D5, vil bli DJ: d5-ordre.png](d5-ordre.png)
+![D5, vil bli DJ: d5-innboks.png](d5-innboks.png)
