@@ -24,11 +24,11 @@
 
   /* ---------- hjelpere ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const kr = n => Math.round(n).toLocaleString('nb-NO') + ' kr';
+  const KR = new Intl.NumberFormat('nb-NO', { style: 'currency', currency: 'NOK', maximumFractionDigits: 0 });
+  const kr = n => KR.format(Math.round(n)); // «3 286 kr» med hardt mellomrom, så beløpet ikke deles over to linjer
   const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + kr(Math.abs(n));
-  const DAYS = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
-  const MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
-  const dateText = d => `${DAYS[d.getDay()]} ${d.getDate()}. ${MONTHS[d.getMonth()]}`;
+  const DATE = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateText = d => DATE.format(d); // «fredag 4. desember»
   const lc = R.lc;
   const short = n => n.replace(/\s*\(.*?\)/, '');
   const USE_FOR = { stream: 'Twitch, YouTube, Discord og spill', pod: 'Samtaler, intervjuer og lydbøker', studio: 'Sang, gitar, keyboard og egne låter', live: 'Band, kor, taler, quiz og fest', dj: 'Øve hjemme, fest og arrangement' };
@@ -223,10 +223,10 @@
           <div class="own-item${S.owned.has(o.k) ? ' sel' : ''}">
             <label><input type="checkbox" data-act="own" value="${o.k}" ${S.owned.has(o.k) ? 'checked' : ''} data-fid="own-${o.k}">
               <span><strong>${esc(o.n)}</strong>${o.d ? `<small>${esc(o.d)}</small>` : ''}</span></label>
-            ${o.note && S.owned.has(o.k) ? `<label class="own-note"><span>${esc(o.note)}</span><input type="text" data-act="note" data-k="${o.k}" value="${esc(S.notes[o.k] || '')}" placeholder="${o.k === 'spk' ? 'For eksempel: aktive, eller vet ikke' : 'For eksempel: vet ikke'}" data-fid="note-${o.k}"></label>` : ''}
+            ${o.note && S.owned.has(o.k) ? `<label class="own-note"><span>${esc(o.note)}</span><input type="text" name="note-${o.k}" autocomplete="off" data-act="note" data-k="${o.k}" value="${esc(S.notes[o.k] || '')}" placeholder="${o.k === 'spk' ? 'For eksempel: aktive, eller vet ikke…' : 'For eksempel: vet ikke…'}" data-fid="note-${o.k}"></label>` : ''}
           </div>`).join('')}
         </fieldset>
-        <div class="wz-nav"><a href="#/veiviser/2" class="back">Tilbake</a><a class="btn primary" href="#/veiviser/4">${S.owned.size ? 'Neste' : 'Jeg har ingenting av dette'}</a></div></section>`;
+        <div class="wz-nav"><a href="#/veiviser/2" class="back">Tilbake</a><a class="btn primary" href="#/veiviser/4">${S.owned.size ? 'Neste: budsjett' : 'Jeg har ingenting av dette'}</a></div></section>`;
     }
     // steg 4: budsjett, forankret i prisene på de faktiske pakkene
     const pr = R.proposals(S.use, S.owned, null);
@@ -486,10 +486,10 @@
       <form id="reqform" novalidate>
         ${!withPkg ? `<div class="field"><label for="f-what">Hva vil du gjøre, og hva har du fra før?</label>
           <textarea id="f-what" name="what" rows="4" required aria-describedby="e-what">${esc(d.what || '')}</textarea><p class="err" id="e-what" hidden>Skriv litt om hva du vil gjøre.</p></div>
-          <div class="field"><label for="f-bud">Omtrentlig budsjett <span class="opt">(valgfritt)</span></label><input id="f-bud" name="budget" inputmode="numeric" value="${esc(d.budget || '')}"></div>` : ''}
+          <div class="field"><label for="f-bud">Omtrentlig budsjett <span class="opt">(valgfritt)</span></label><input id="f-bud" name="budget" inputmode="numeric" autocomplete="off" placeholder="For eksempel: 15 000…" value="${esc(d.budget || '')}"></div>` : ''}
         <div class="field"><label for="f-name">Navn</label><input id="f-name" name="name" autocomplete="name" required value="${esc(d.name || '')}" aria-describedby="e-name"><p class="err" id="e-name" hidden>Skriv navnet ditt.</p></div>
-        <div class="field"><label for="f-mail">E-post</label><input id="f-mail" name="email" type="email" autocomplete="email" required value="${esc(d.email || '')}" aria-describedby="e-mail"><p class="err" id="e-mail" hidden>Skriv en e-postadresse vi kan svare til, for eksempel navn@eksempel.no.</p></div>
-        ${withPkg ? `<div class="field"><label for="f-q">Noe selgeren bør vite? <span class="opt">(valgfritt)</span></label><textarea id="f-q" name="question" rows="3" placeholder="For eksempel hvilken mikrofon du har, eller hvor du skal bruke utstyret">${esc(d.question || '')}</textarea></div>` : ''}
+        <div class="field"><label for="f-mail">E-post</label><input id="f-mail" name="email" type="email" autocomplete="email" spellcheck="false" required value="${esc(d.email || '')}" aria-describedby="e-mail"><p class="err" id="e-mail" hidden>Skriv en e-postadresse vi kan svare til, for eksempel navn@eksempel.no.</p></div>
+        ${withPkg ? `<div class="field"><label for="f-q">Noe selgeren bør vite? <span class="opt">(valgfritt)</span></label><textarea id="f-q" name="question" rows="3" placeholder="For eksempel hvilken mikrofon du har, eller hvor du skal bruke utstyret…">${esc(d.question || '')}</textarea></div>` : ''}
         <p class="consent">Vi bruker navnet og e-posten bare til å svare på denne forespørselen. <strong>I prototypen sendes ingenting.</strong> Det du skriver, lagres bare i denne nettleseren, og e-posten vises i demo-innboksen.</p>
         <button class="btn primary big" type="submit">Send til selger</button>
       </form></section>`;
@@ -555,7 +555,7 @@
           <label class="radio"><input type="radio" name="ship" value="butikk" ${d.ship === 'butikk' ? 'checked' : ''}> <span><strong>Hent i butikken i Grimstad</strong> fra ${dateText(pickup)}</span></label>
         </fieldset>
         <div class="field"><label for="c-name">Navn</label><input id="c-name" name="name" autocomplete="name" required value="${esc(d.name || '')}" aria-describedby="e-cname"><p class="err" id="e-cname" hidden>Skriv navnet ditt.</p></div>
-        <div class="field"><label for="c-mail">E-post</label><input id="c-mail" name="email" type="email" autocomplete="email" required value="${esc(d.email || '')}" aria-describedby="e-cmail"><p class="err" id="e-cmail" hidden>Skriv en e-postadresse, for eksempel navn@eksempel.no. Ordrebekreftelsen sendes hit.</p></div>
+        <div class="field"><label for="c-mail">E-post</label><input id="c-mail" name="email" type="email" autocomplete="email" spellcheck="false" required value="${esc(d.email || '')}" aria-describedby="e-cmail"><p class="err" id="e-cmail" hidden>Skriv en e-postadresse, for eksempel navn@eksempel.no. Ordrebekreftelsen sendes hit.</p></div>
         <p class="consent">Betaling er ikke med i prototypen. <strong>Ingenting sendes.</strong> Bestillingen lagres bare i denne nettleseren, og ordrebekreftelsen vises i demo-innboksen.</p>
         <button class="btn primary big" type="submit">Fullfør bestillingen</button>
       </form></div>
@@ -595,7 +595,7 @@
     const sent = new Date(o.date); do { sent.setDate(sent.getDate() - 1); } while (sent.getDay() % 6 === 0);
     return `<section class="done">
       <h1 tabindex="-1">Takk for bestillingen, ${esc(first)}</h1>
-      <p class="muted">Ordrenummer ${o.id}</p>
+      <p class="muted">Ordrenummer <span translate="no">${o.id}</span></p>
       <div class="keyfacts">
         <div><span>${o.ship === 'butikk' ? 'Klar til henting' : 'Levering'}</span><strong>${dateText(o.date)}</strong><small>${o.ship === 'butikk' ? 'Butikken i Grimstad. Ta med ordrenummeret.' : 'Hele pakken kommer samlet.'}</small></div>
         <div><span>Ordrebekreftelse sendt til</span><strong>${esc(o.email)}</strong><small>Kommer den ikke, sjekk søppelpost. <a href="#/epost/${mailFor('ordre', o.id)}">Se e-posten i demo-innboksen</a>.</small></div>
@@ -701,17 +701,28 @@
       <td class="next">${esc(c.next)}<small>${esc(c.statusText)}, ${ago(c.since || c.created)}</small></td>
       <td class="due">${slaHTML(c)}</td><td class="num">${c.amount ? kr(c.amount) : '–'}</td></tr>`).join('');
   }
-  function sellerInbox() {
+  // Visning og søk står i adressen (#/selger?vis=nye&q=kari), så de kan deles, lagres og åpnes i ny fane.
+  function listHref(view, q) {
+    const p = new URLSearchParams();
+    if (view && view !== 'handling') p.set('vis', view);
+    if (q) p.set('q', q);
+    const qs = p.toString();
+    return '#/selger' + (qs ? '?' + qs : '');
+  }
+  function sellerInbox(m, forced) {
+    const qp = new URLSearchParams(location.hash.split('?')[1] || '');
+    S.wsView = forced || (VIEWS.some(v => v[0] === qp.get('vis')) ? qp.get('vis') : 'handling');
+    S.wsQ = qp.get('q') || '';
     const all = cases(), act = all.filter(VIEWS[0][2]);
     const late = act.filter(c => c.due < Date.now()).length;
-    const cur = S.wsView || 'handling';
+    const cur = S.wsView;
     return `<section class="seller ws">
-      <nav class="ws-nav" aria-label="Visninger"><h2>Visninger</h2>${VIEWS.map(([id, n, f]) => { const k = all.filter(f).length; return `<button type="button" data-act="wsview" data-v="${id}" aria-pressed="${cur === id}" class="${id === 'handling' && late ? 'hot' : ''}" data-fid="wsv-${id}">${n}<span>${k}</span></button>`; }).join('')}
-        <button type="button" data-act="wsmail" data-fid="wsv-mail">E-post til kunder<span>${S.mails.length}</span></button></nav>
+      <nav class="ws-nav" aria-label="Visninger"><h2>Visninger</h2>${VIEWS.map(([id, n, f]) => { const k = all.filter(f).length; return `<a href="${listHref(id)}" data-v="${id}"${cur === id ? ' aria-current="page"' : ''} class="${id === 'handling' && late ? 'hot' : ''}">${n}<span>${k}</span></a>`; }).join('')}
+        <a href="#/epost">E-post til kunder<span>${S.mails.length}</span></a></nav>
       <div class="ws-main">
         <div class="ws-head"><h1 tabindex="-1">${esc((VIEWS.find(v => v[0] === cur) || VIEWS[0])[1])}</h1>
           <label class="ws-search"><span class="sr-only">Søk i saker</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" id="wsq" data-act="wsq" value="${esc(S.wsQ || '')}" placeholder="Søk på kunde, e-post, ordrenr. eller produkt" autocomplete="off"><kbd aria-hidden="true">/</kbd></label></div>
+            <input type="search" id="wsq" name="q" data-act="wsq" value="${esc(S.wsQ || '')}" placeholder="Søk på kunde, e-post, ordrenr. eller produkt…" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd></label></div>
         <div class="ws-sum"><div><strong>${act.length}</strong><span>krever handling</span></div><div><strong>${late}</strong><span>over fristen<span class="hide-m"> (én arbeidsdag)</span></span></div><div><strong>${kr(all.filter(c => !c.done).reduce((a, c) => a + c.amount, 0))}</strong><span>i arbeid</span></div></div>
         <table class="inbox"><thead><tr><th scope="col">Kunde</th><th scope="col">Gjelder</th><th scope="col">Neste handling</th><th scope="col">Frist</th><th scope="col" class="num">Verdi</th></tr></thead>
         <tbody id="caselist">${caseRows()}</tbody></table>
@@ -795,7 +806,7 @@
     const canSend = !open.length && w.length && !unchanged;
     const del = w.length ? R.delivery(w, new Date()) : null;
     return `<section class="seller sd">
-      <p><a href="#/selger" class="back">Arbeidslisten</a></p>
+      <p><a href="${listHref(S.wsView, S.wsQ)}" class="back">Arbeidslisten</a></p>
       <div class="sd-head"><h1 tabindex="-1">${esc(r.name)}</h1><span class="rs rs-${r.status}">${RSTAT[r.status]}</span></div>
       ${nextActHTML(r.id)}
       ${custSaysHTML(r)}
@@ -841,7 +852,7 @@
           ${locked ? `<div class="sent-msg">${esc(r.offerText || '').replace(/\n/g, '<br>')}</div>
           <p class="sd-sent">${led('ok')}<span>Tilbud sendt ${r.offerAt ? ago(r.offerAt) : ''}. Gjelder til ${dateText(validTo(r))}. <a href="#/tilbud/${r.id}">Se tilbudet slik kunden ser det</a></span></p>` : `
           <label for="reply" class="sr-only">Melding</label>
-          <textarea id="reply" rows="12" data-act="reply" data-id="${r.id}">${esc(r.reply)}</textarea>
+          <textarea id="reply" name="reply" rows="12" data-act="reply" data-id="${r.id}">${esc(r.reply)}</textarea>
           <p><button type="button" class="btn link" data-act="redraft" data-id="${r.id}">Lag nytt utkast fra endringene</button></p>
           ${asking ? `<button type="button" class="btn primary wide" data-act="sendask" data-id="${r.id}">Send spørsmålet til kunden</button>` : `
           ${!canSend ? `<div class="guard" id="guard">${led('warn')}<div><strong>${revising ? 'Det nye tilbudet' : 'Tilbudet'} kan sendes når alt er avklart.</strong><ul>${!w.length ? '<li>Pakken er tom.</li>' : open.map(f => `<li>${esc(f.title)}</li>`).join('')}${unchanged ? '<li>Pakken er lik forrige tilbud. Endre den, eller skriv til kunden hvorfor den bør være som den er.</li>' : ''}</ul></div></div>` : ''}
@@ -861,6 +872,9 @@
     const del = R.delivery(w, new Date()), first = r.name.split(' ')[0];
     const to = validTo(r), expired = offerExpired(r), st = r.status;
     const done = st === 'godtatt' || st === 'bestilt';
+    const want = new URLSearchParams(location.hash.split('?')[1] || '').get('svar');
+    if (want === 'avsla' || want === 'endre') { if (!S.offerPanel || S.offerPanel.id !== r.id || S.offerPanel.k !== want) S.offerPanel = { id: r.id, k: want, reason: null, comment: '', text: '' }; }
+    else if (S.offerPanel && S.offerPanel.id === r.id) S.offerPanel = null;
     const pn = S.offerPanel && S.offerPanel.id === r.id ? S.offerPanel : null;
     const lastChange = r.changes && r.changes.length ? r.changes[r.changes.length - 1] : null;
     const exp = k => `aria-expanded="${pn && pn.k === k ? 'true' : 'false'}"`;
@@ -898,8 +912,8 @@
     if (pn && pn.k === 'endre' && !done && st !== 'endring') panel = `<form id="changeform" class="offer-panel" data-id="${r.id}" novalidate aria-labelledby="ch-h2">
         <h2 id="ch-h2" tabindex="-1">${expired ? 'Be om et nytt tilbud' : 'Be om endringer'}</h2>
         <p class="muted small-p">Skriv hva du vil ha annerledes. Selgeren lager et nytt tilbud og svarer vanligvis innen én arbeidsdag.</p>
-        <div class="sugg" aria-label="Forslag til tekst">${CHANGE_SUGG.map(([n, t]) => `<button type="button" class="chip-btn" data-act="csugg" data-t="${esc(t)}">${esc(n)}</button>`).join('')}</div>
-        <div class="field"><label for="c-text">Hva vil du endre?</label><textarea id="c-text" name="text" rows="4" data-act="ctext" aria-describedby="e-ctext" placeholder="For eksempel: Vi er bare to, så vi trenger ikke fire mikrofoner.">${esc(pn.text || '')}</textarea>
+        <div class="sugg" role="group" aria-label="Forslag til tekst">${CHANGE_SUGG.map(([n, t]) => `<button type="button" class="chip-btn" data-act="csugg" data-t="${esc(t)}">${esc(n)}</button>`).join('')}</div>
+        <div class="field"><label for="c-text">Hva vil du endre?</label><textarea id="c-text" name="text" rows="4" data-act="ctext" aria-describedby="e-ctext" placeholder="For eksempel: Vi er bare to, så vi trenger ikke fire mikrofoner…">${esc(pn.text || '')}</textarea>
           <p class="err" id="e-ctext" hidden>Skriv hva du vil endre, så vet selgeren hva som skal til.</p></div>
         <div class="row-btns"><button type="submit" class="btn primary">Send ønsket til selgeren</button><button type="button" class="btn ghost" data-act="offerpanel" data-id="${r.id}" data-k="">Avbryt</button></div>
       </form>`;
@@ -925,7 +939,7 @@
     const picked = form.querySelector('input[name=reason]:checked');
     const reason = picked ? picked.value : null, comment = String(form.comment.value || '').trim();
     r.status = 'avslatt'; r.declined = { at: new Date(), reason, comment };
-    S.offerPanel = null;
+    S.offerPanel = null; keepInUrl('#/tilbud/' + r.id);
     track('tilbud_avslatt', { reason: reason || 'ikke_oppgitt', value: R.total(offerLines(r)), currency: 'NOK' });
     mail('avslatt', r.email, r.id, { until: validTo(r) });
     render(); toast('Tilbudet er avslått. Du har fått en bekreftelse på e-post.');
@@ -937,7 +951,7 @@
     if (!text) { t.focus(); return; }
     r.status = 'endring'; r.changes = [...(r.changes || []), { at: new Date(), text }]; r.changeAt = new Date(); r.changeSeen = false; r.declined = null;
     r.work = copyLines(offerLines(r)); r.reply = null; r.replyAuto = true;
-    S.offerPanel = null;
+    S.offerPanel = null; keepInUrl('#/tilbud/' + r.id);
     track('tilbud_endring', { value: R.total(offerLines(r)), currency: 'NOK' });
     mail('endring', r.email, r.id, { text });
     render(); toast('Ønsket er sendt. Du får et nytt tilbud på e-post.');
@@ -947,7 +961,7 @@
   const OSTAT = { ny: 'Ny', venter: 'Venter på kunde', plukket: 'Plukket', sendt: 'Sendt', klar: 'Klar til henting' };
   const orderFindings = o => R.evaluate(o.lines, { use: o.use, owned: o.owned, resolved: o.resolved || {} });
   const orderOpen = o => orderFindings(o).filter(f => !f.resolved && (f.level === 'feil' || f.level === 'kontroller'));
-  function sellerOrders() { S.wsView = 'ordre'; return sellerInbox(); }
+  function sellerOrders(m) { return sellerInbox(m, 'ordre'); }
   function sellerOrder(m) {
     const o = S.orders.find(x => x.id === m[1]);
     if (!o) return go('#/selger/ordre');
@@ -957,7 +971,7 @@
     const canShip = !open.length;
     const next = o.status === 'ny' || o.status === 'venter' ? 'plukk' : o.status === 'plukket' ? (o.ship === 'butikk' ? 'klar' : 'send') : null;
     return `<section class="seller sd">
-      <p><a href="#/selger" class="back">Arbeidslisten</a></p>
+      <p><a href="${listHref(S.wsView, S.wsQ)}" class="back">Arbeidslisten</a></p>
       <div class="sd-head"><h1 tabindex="-1">${o.id}: ${esc(o.name)}</h1><span class="rs rs-${o.status}">${OSTAT[o.status]}</span></div>
       ${nextActHTML(o.id)}
       <div class="sd-grid ord">
@@ -1060,7 +1074,7 @@
         <article class="mail-view"${c ? ' aria-labelledby="mv-h"' : ' aria-label="Ingen e-post valgt"'}>${c ? `
           <div class="mv-bar"><a href="#/epost" class="btn ghost small mv-back">Innboks</a><span class="mv-demo">Demo: ikke sendt</span>${kase ? `<a class="btn secondary small mv-case" href="${kase.href}">${kase.label}</a>` : ''}</div>
           <header class="mail-head"><h2 id="mv-h">${esc(c.subject)}</h2>
-            <p class="mail-from">${LOGO}<span><strong>Evenstad Musikk</strong><span class="mf-to">til ${esc(personFor(cur.to))} &lt;${esc(cur.to)}&gt;</span></span><time datetime="${cur.at.toISOString()}">${cur.at.toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time></p></header>
+            <p class="mail-from">${LOGO}<span><strong translate="no">Evenstad Musikk</strong><span class="mf-to">til ${esc(personFor(cur.to))} &lt;${esc(cur.to)}&gt;</span></span><time datetime="${cur.at.toISOString()}">${cur.at.toLocaleString('nb-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time></p></header>
           <div class="mail-body">${c.body}</div>` : `
           <div class="mail-empty"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg><p>Velg en e-post for å lese den.</p>${S.mails.length ? `<a class="btn secondary" href="#/epost/${(S.mails.find(x => !x.read) || S.mails[0]).id}">${unread ? 'Les den nyeste uleste' : 'Les den nyeste'}</a>` : ''}</div>`}
         </article>
@@ -1168,10 +1182,12 @@
   const ROUTES = [
     [/^#?\/?$/, home], [/^#\/veiviser\/([1-4])$/, wizard], [/^#\/forslag$/, proposalsView], [/^#\/pakke$/, packageView],
     [/^#\/sporsmal$/, requestForm], [/^#\/sendt\/(\w+)$/, requestSent], [/^#\/kasse$/, checkout], [/^#\/ordre$/, orderDone],
-    [/^#\/selger$/, sellerInbox], [/^#\/selger\/ordre$/, sellerOrders], [/^#\/selger\/ordre\/([\w-]+)$/, sellerOrder], [/^#\/selger\/(\w+)$/, sellerDetail],
-    [/^#\/tilbud\/(\w+)$/, offerView], [/^#\/om$/, about], [/^#\/epost$/, inbox], [/^#\/epost\/(\w+)$/, inbox],
+    [/^#\/selger(?:\?[^#]*)?$/, sellerInbox], [/^#\/selger\/ordre$/, sellerOrders], [/^#\/selger\/ordre\/([\w-]+)$/, sellerOrder], [/^#\/selger\/(\w+)$/, sellerDetail],
+    [/^#\/tilbud\/(\w+)(?:\?[^#]*)?$/, offerView], [/^#\/om$/, about], [/^#\/epost$/, inbox], [/^#\/epost\/(\w+)$/, inbox],
   ];
   function go(h) { if (location.hash === h) render(); else location.hash = h; return null; }
+  // Bytter adressen uten ny sidevisning (brukes for søk og åpne skjemaer), og husker den så render() ikke tror det er en ny side.
+  function keepInUrl(h) { if (location.hash !== h) { history.replaceState(null, '', h); S.lastRoute = location.hash; } }
 
   function shortcut(h) {
     // Snarveier: #stream, #ansatt, #/pakke/stream/1?har=pc,xlrmic (brukes i rapporten og i de automatiske gjennomgangene)
@@ -1341,12 +1357,10 @@
     gloss(el) { openGloss(el); },
     undo() { if (S.undo) { const u = S.undo; S.undo = null; toastEl.hidden = true; u(); } },
     tab(el) { S.tab = el.dataset.v; render(); },
-    wsview(el) { S.wsView = el.dataset.v; S.wsQ = ''; if (location.hash !== '#/selger') { location.hash = '#/selger'; } else render(); },
-    wsmail() { go('#/epost'); },
     savepkg() {
       const d = S.draft || {};
       confirmDialog(`<h2 id="dlg-h">Lagre pakken</h2><p>Vi sender deg en lenke, så kan du åpne akkurat denne pakken igjen senere, også på en annen enhet.</p>
-        <div class="field"><label for="save-mail">E-post</label><input id="save-mail" type="email" autocomplete="email" value="${esc(d.email || '')}"></div>
+        <div class="field"><label for="save-mail">E-post</label><input id="save-mail" name="email" type="email" autocomplete="email" spellcheck="false" value="${esc(d.email || '')}"></div>
         <div class="dlg-acts"><button type="button" class="btn primary" data-dlg="send">Send lenken</button><button type="button" class="btn ghost" data-dlg="no">Avbryt</button></div>`, a => {
         const v = ($('#save-mail') || {}).value || '';
         if (a !== 'send') return;
@@ -1394,7 +1408,11 @@
     },
     sfix(el) { const r = S.requests.find(x => x.id === el.dataset.id); r.work = R.applyFix(r.work, JSON.parse(el.dataset.fix)); r.replyAuto = true; render(); },
     sqty(el) { const r = S.requests.find(x => x.id === el.dataset.id); const l = r.work.find(x => R.keyOf(x) === el.dataset.key); r.work = R.setQty(r.work, el.dataset.key, l.q + (+el.dataset.d)); r.replyAuto = true; render(); },
-    srm(el) { const r = S.requests.find(x => x.id === el.dataset.id); r.work = R.removeLine(r.work, el.dataset.key); r.replyAuto = true; render(); },
+    srm(el) {
+      const r = S.requests.find(x => x.id === el.dataset.id), before = r.work, name = P(el.dataset.key.split('#')[0]).n;
+      r.work = R.removeLine(r.work, el.dataset.key); r.replyAuto = true; render();
+      toast(`${name} er tatt ut av tilbudet.`, () => { r.work = before; render(); });
+    },
     sadd(el) { const r = S.requests.find(x => x.id === el.dataset.id); const id = $('#addp').value; if (!id) return $('#addp').focus(); r.work = R.applyFix(r.work, { type: 'add', id, q: 1 }); r.replyAuto = true; render(); say(`La til ${lc(P(id).n)}.`); },
     tpl(el) {
       const r = S.requests.find(x => x.id === el.dataset.id); const [u, i] = $('#tpl').value.split(':');
@@ -1415,6 +1433,7 @@
       const k = el.dataset.k || null, was = S.offerPanel;
       S.offerPanel = k ? { id: el.dataset.id, k, reason: was && was.k === k ? was.reason : null, comment: was && was.k === k ? was.comment : '',
         text: el.dataset.prefill ? CHANGE_PREFILL[el.dataset.prefill] : (was && was.k === k ? was.text : '') } : null;
+      keepInUrl('#/tilbud/' + el.dataset.id + (k ? '?svar=' + k : ''));
       render();
       if (k === 'endre') { const t = $('#c-text'); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); } }
       else if (k) { const h = $('#dh'); if (h) h.focus({ preventScroll: true }); }
@@ -1459,7 +1478,8 @@
     if (el.dataset.act === 'note') S.notes[el.dataset.k] = el.value;
     if (el.dataset.act === 'ctext' && S.offerPanel) { S.offerPanel.text = el.value; if (el.value.trim()) { $('#e-ctext').hidden = true; el.removeAttribute('aria-invalid'); } }
     if (el.dataset.act === 'dcomment' && S.offerPanel) S.offerPanel.comment = el.value;
-    if (el.dataset.act === 'wsq') { S.wsQ = el.value; const tb = $('#caselist'); if (tb) tb.innerHTML = caseRows(); }
+    if (el.dataset.act === 'wsq') { S.wsQ = el.value; const tb = $('#caselist'); if (tb) tb.innerHTML = caseRows(); keepInUrl(listHref(S.wsView, el.value.trim())); }
+    if (el.form && (el.form.id === 'reqform' || el.form.id === 'coform') && el.name) { S.draft = Object.assign({}, S.draft, { [el.name]: el.value }); saveAll(); }
     if (el.dataset.act === 'reply') { const r = S.requests.find(x => x.id === el.dataset.id); r.reply = el.value; r.replyAuto = false; saveAll(); }
     if (el.dataset.act === 'budget') {
       setTimeout(() => { const pv = $('#preview'); if (pv) pv.outerHTML = previewHTML(); }, 0);
@@ -1486,6 +1506,11 @@
   S.orders = S.orders || []; S.mails = S.mails || [];
   loadSession();
   // Når en annen fane endrer forespørsler, bestillinger eller e-post, oppdateres denne fanen.
+  // Spør før fanen lukkes hvis kunden har skrevet en tekst som ikke er sendt.
+  window.addEventListener('beforeunload', e => {
+    const f = app.querySelector('#reqform, #changeform, #declineform');
+    if (f && [...f.querySelectorAll('textarea')].some(t => t.value.trim())) { e.preventDefault(); e.returnValue = ''; }
+  });
   window.addEventListener('storage', e => {
     if (e.key !== STORE) return;
     if (!e.newValue) { location.reload(); return; }
