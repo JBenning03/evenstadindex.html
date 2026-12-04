@@ -2,7 +2,7 @@
 
 Klikkbar prototype av en pakkegenerator for lydutstyr, laget av gruppe 21 i IS-219 Digitalisering og tjenestedesign ved Universitetet i Agder, høsten 2026. Casen er Evenstad Musikk.
 
-Kunden svarer på fire spørsmål og får tre komplette pakker. En fast regelsjekk (pakkesjekken) kontrollerer at delene passer sammen, viser hvordan de kobles, og sier fra hvis noe mangler. Utstyr kunden har fra før, og som vi ikke kjenner modellen på, sendes til en selger. Selgeren kan godkjenne eller rette pakken og sende et tilbud. Kunden kan godta tilbudet, be om endringer eller avslå det, og selgeren ser svaret i arbeidslisten. Selgeren plukker og sender også bestillingene. E-postene kunden får, vises i en demo-innboks.
+Kunden svarer på fire spørsmål og får tre komplette pakker. En fast regelsjekk (pakkesjekken) kontrollerer at delene passer sammen, viser hvordan de kobles, og sier fra hvis noe mangler. Utstyr kunden har fra før, og som vi ikke kjenner modellen på, sendes til en selger. Selgeren kan godkjenne eller rette pakken og sende et tilbud. Kunden kan godta tilbudet, be om endringer eller avslå det, og selgeren ser svaret i arbeidslisten. I butikkmodus kan en medarbeider sette sammen en pakke sammen med kunden, vise den som presentasjon og sende den som tilbud. Selgeren plukker og sender også bestillingene. E-postene kunden får, vises i en demo-innboks.
 
 Forespørsler, bestillinger og e-poster lagres i nettleseren. Åpne kundevisningen og selgervisningen i hver sin fane, så ser du at det kunden sender, dukker opp hos selgeren med en gang. «Nullstill demoen» nederst på siden legger inn eksempeldataene på nytt.
 
@@ -28,6 +28,9 @@ Snarveier som er nyttige i demo og rapport:
 | `#/selger/lina` | Lina har avslått tilbudet og oppgitt en grunn |
 | `#/selger?vis=ferdig&q=lina` | Arbeidslisten med en bestemt visning og et søk |
 | `#/tilbud/martin?svar=avsla` | Tilbudet med skjemaet for å avslå åpent |
+| `#/forslag?vis=sammenlign` | Pakkene side om side, del for del |
+| `#/presentasjon` | Pakken som presentasjon for kunden (kan skrives ut som PDF) |
+| `#/presentasjon/martin` | Tilbudet i en sak, presentert for kunden |
 | `#/selger/ordre` | Bestillingene selgeren skal plukke og sende |
 | `#/selger/ordre/EM-48217` | Bestilling der kunden kjøpte uten at mikrofonen var kontrollert |
 | `#/epost` | Demo-innboksen med e-postene kundene får |
@@ -43,7 +46,8 @@ assets/styles.css              Stil
 assets/fonts/                  Skrifttypen Archivo (SIL Open Font License)
 src/data.js                    Produkter, pakkemaler og ordliste
 src/rules.js                   Pakkesjekken: reglene R1–R15, pakkebygging og koblingsskjema
-src/icons.js                   Produktillustrasjoner (SVG)
+src/icons.js                   Strekikoner (SVG), brukt i koblingsskjemaet
+src/products.js                Produktbilder tegnet i SVG
 src/app.js                     Grensesnittet: kundens sider, selgervisningen og demo-innboksen
 tests/rules.test.js            Tester av reglene
 tests/ui.test.js               Tester i en ekte nettleser (Playwright)

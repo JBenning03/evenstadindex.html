@@ -49,6 +49,10 @@ Kunden skal kunne kjøpe en komplett lydpakke og være trygg på at den virker. 
 | F24 | Kunden kan svare på et tilbud på tre måter som er like lette å finne: godta, be om endringer eller avslå. Å avslå krever ingen grunn, men kunden kan velge en og skrive en kommentar. Kunden får bekreftelse på e-post og kan ombestemme seg så lenge tilbudet gjelder (14 dager). | H5, T7 | ui: «kunden kan avslå et tilbud» |
 | F25 | Ber kunden om endringer, kommer saken tilbake i selgerens arbeidsliste med kundens ønske øverst. Selgeren kan ikke sende et likt tilbud uten å skrive hvorfor. Det nye tilbudet viser kunden hva som er lagt til, tatt ut og endret, og hva prisen er sammenlignet med forrige tilbud. | H6, T7 | ui: «kunden ber om endringer» |
 | F26 | Et tilbud er låst når det er sendt, slik at kunden alltid ser det samme som i e-posten. Et avslått tilbud vises som ferdig hos selgeren, med kundens grunn. | H6 | ui: «kunden kan avslå», «kunden ber om endringer» |
+| F27 | Forslagene kan sammenlignes del for del i en tabell, gruppert etter type del. Forskjellene er uthevet, og kunden kan velge å vise bare forskjellene. | H3, T2 | ui: «pakkene kan sammenlignes» |
+| F28 | Pakken kan vises som en egen presentasjon for kunden, med produktbilder, pris, levering, koblingsskjema og hvorfor pakken passer. Presentasjonen kan skrives ut eller lagres som PDF, og Esc lukker den. | H5, H6 | ui: «pakken kan vises som presentasjon» |
+| F29 | En medarbeider kan sette sammen en pakke sammen med en kunde i butikken (butikkmodus), presentere den og sende den som tilbud. Tilbudet blir en vanlig sak i arbeidslisten, merket «Satt sammen i butikken». | H6, H8 | ui: «butikkmodus» |
+| F30 | Produktene vises med produktbilder der det er plass. I prototypen er bildene tegnet. I en ekte løsning kommer de fra produktkatalogen. | H5 | Skjermbilder i gjennomgangen |
 
 ## Regler i pakkesjekken
 

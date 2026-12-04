@@ -1,4 +1,4 @@
-// Kjør: node tests/dode-klikk.js. Klikker på hver knapp og lenke på 27 sider og melder fra om klikk som ikke gjør noe.
+// Kjør: node tests/dode-klikk.js. Klikker på hver knapp og lenke på 32 sider og melder fra om klikk som ikke gjør noe.
 // Finner «døde klikk»: knapper og lenker som ikke endrer noe når man trykker på dem.
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const path = require('path');
@@ -20,6 +20,11 @@ const SETUPS = {
   'sander': async p => { await p.goto(U + '#/selger/sander'); },
   'ordre-selger': async p => { await p.goto(U + '#/selger/ordre/EM-48217'); },
   'tilbud': async p => { await p.goto(U + '#/tilbud/martin'); },
+  'forslag': async p => { await p.goto(U + '#/pakke/stream/1?har=pc'); await p.waitForTimeout(100); await p.goto(U + '#/forslag'); },
+  'sammenlign': async p => { await p.goto(U + '#/pakke/stream/1?har=pc'); await p.waitForTimeout(100); await p.goto(U + '#/forslag?vis=sammenlign'); },
+  'presentasjon': async p => { await p.goto(U + '#/pakke/live/1?har='); await p.waitForTimeout(100); await p.goto(U + '#/presentasjon'); },
+  'presentasjon-selger': async p => { await p.goto(U + '#/presentasjon/martin'); },
+  'butikk': async p => { await p.goto(U + '#/selger'); await p.waitForTimeout(100); await p.click('[data-act=staffstart]'); await p.waitForTimeout(400); await p.goto(U + '#/pakke/pod/1?har=pc'); },
   'tilbud-avsla': async p => { await p.goto(U + '#/tilbud/martin'); await p.click('[data-act=offerpanel][data-k=avsla]'); await p.click('label.chip:has-text("For dyrt")'); },
   'tilbud-endre': async p => { await p.goto(U + '#/tilbud/martin'); await p.click('[data-act=offerpanel][data-k=endre]'); },
   'tilbud-avslatt': async p => { await p.goto(U + '#/tilbud/lina'); },
