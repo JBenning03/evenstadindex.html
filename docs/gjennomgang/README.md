@@ -204,7 +204,7 @@ Kjørt 4. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
    - *Observert:* Øverst på ordrebekreftelsen: **Levering / tirsdag 8. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen.**
    - *Observert:* Synlig uten å rulle (skjermhøyde 900 px): **ja**
 13. (Selgeren) åpner bestillingen
-   - *Observert:* Bestillingen hos selgeren: **EM-49318: D5, status Ny**
+   - *Observert:* Bestillingen hos selgeren: **EM-48445: D5, status Ny**
 14. (Selgeren) merker pakken som plukket
 15. (Selgeren) sender pakken
 16. Åpner demo-innboksen

@@ -228,7 +228,7 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     await p.fill('#wsq', 'finnes ikke');
     assert.match(await text(p, '#caselist'), /Ingen saker passer/);
     await p.fill('#wsq', '');
-    await p.click('[data-act=wsview][data-v=ferdig]');
+    await p.click('.ws-nav a[data-v=ferdig]');
     assert.match(await text(p, 'h1'), /Ferdige/);
     await p.click('#caselist tr >> nth=0');
     await p.waitForFunction(() => /#\/selger\//.test(location.hash));
@@ -267,7 +267,7 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.match(says, /Fant samme mikrofon billigere/);
     assert.equal(await p.locator('[data-act=sendoffer]').count(), 0, 'et avslått tilbud kan ikke sendes på nytt ved et uhell');
     await p.goto(URL + '#/selger'); await p.waitForSelector('#caselist');
-    await p.click('[data-act=wsview][data-v=ferdig]');
+    await p.click('.ws-nav a[data-v=ferdig]');
     assert.match(await text(p, '#caselist'), /Avslått: for dyrt/);
     await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
     assert.match(await text(p, '.mail-list'), /Du har avslått tilbudet/);
@@ -323,6 +323,29 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     await m.waitForSelector('.mail-pane .ml');
     assert.equal(await m.locator('.mail-pane').isVisible(), true, 'Innboks-knappen går tilbake til listen');
     assert.deepEqual([...p.errors, ...m.errors], []);
+  });
+
+  await t.test('visning, søk og åpne skjemaer står i adressen, og selgeren kan angre', async () => {
+    const p = await open(browser, '#/selger?vis=ferdig');
+    assert.match(await text(p, 'h1'), /Ferdige/);
+    await p.fill('#wsq', 'lina');
+    assert.match(await p.evaluate(() => location.hash), /vis=ferdig&q=lina/);
+    await p.reload(); await p.waitForSelector('#caselist');
+    assert.equal(await p.locator('#wsq').inputValue(), 'lina', 'søket er med etter ny innlasting');
+    assert.equal(await p.locator('#caselist tr').count(), 1);
+    await p.click('#caselist a');
+    await onPage(p, /Lina Aas/);
+    assert.match(await p.locator('.back').getAttribute('href'), /vis=ferdig&q=lina/, 'Arbeidslisten går tilbake til samme visning og søk');
+    await p.goto(URL + '#/tilbud/martin?svar=avsla'); await p.waitForSelector('#declineform');
+    await p.click('#declineform [data-k=""]');
+    assert.doesNotMatch(await p.evaluate(() => location.hash), /svar=/, 'Avbryt fjerner skjemaet fra adressen');
+    await p.goto(URL + '#/selger/kari'); await onPage(p, /Kari Bakken/);
+    const before = await p.locator('.sd-pkg tbody tr:not(.removed)').count();
+    await p.click('.sd-pkg [data-act=srm] >> nth=0');
+    assert.equal(await p.locator('.sd-pkg tbody tr:not(.removed)').count(), before - 1);
+    await p.click('#toast [data-act=undo]');
+    assert.equal(await p.locator('.sd-pkg tbody tr:not(.removed)').count(), before, 'angre setter delen tilbake');
+    assert.deepEqual(p.errors, []);
   });
 
   await t.test('mobil: ingen sider er bredere enn skjermen', async () => {

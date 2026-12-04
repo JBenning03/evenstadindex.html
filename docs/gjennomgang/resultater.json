@@ -45,7 +45,7 @@
       {
         "t": "obs",
         "d": "Prismerker på budsjettskalaen",
-        "v": "Anbefalt 3 286 kr, Pluss 7 548 kr"
+        "v": "Anbefalt 3 286 kr, Pluss 7 548 kr"
       },
       {
         "t": "act",
@@ -68,7 +68,7 @@
       {
         "t": "obs",
         "d": "Anbefalt pakke",
-        "v": "Anbefalt, 3 286 kr"
+        "v": "Anbefalt, 3 286 kr"
       },
       {
         "t": "obs",
@@ -157,7 +157,7 @@
       {
         "t": "obs",
         "d": "Prismerker på budsjettskalaen",
-        "v": "Start 14 742 kr, Anbefalt 25 316 kr, Pluss 40 884 kr"
+        "v": "Start 14 742 kr, Anbefalt 25 316 kr, Pluss 40 884 kr"
       },
       {
         "t": "act",
@@ -175,7 +175,7 @@
       {
         "t": "obs",
         "d": "Anbefalt pakke",
-        "v": "Start, 14 742 kr"
+        "v": "Start, 14 742 kr"
       },
       {
         "t": "act",
@@ -271,7 +271,7 @@
       {
         "t": "obs",
         "d": "Prismerker på budsjettskalaen",
-        "v": "Start 13 203 kr, Anbefalt 23 777 kr, Pluss 39 345 kr"
+        "v": "Start 13 203 kr, Anbefalt 23 777 kr, Pluss 39 345 kr"
       },
       {
         "t": "act",
@@ -280,7 +280,7 @@
       {
         "t": "obs",
         "d": "Tekst under budsjettet",
-        "v": "Den rimeligste komplette pakken koster 13 203 kr. Vi viser den likevel, og en selger kan se etter rimeligere løsninger."
+        "v": "Den rimeligste komplette pakken koster 13 203 kr. Vi viser den likevel, og en selger kan se etter rimeligere løsninger."
       },
       {
         "t": "act",
@@ -289,7 +289,7 @@
       {
         "t": "obs",
         "d": "Melding når budsjettet er under den rimeligste pakken",
-        "v": "Ingen komplett pakke koster under 8 000 kr. Den rimeligste koster 13 203 kr. Du kan velge den og fjerne det du klarer deg uten (pakken sier fra hvis noe blir nødvendig), eller be en selger finne noe rimeligere."
+        "v": "Ingen komplett pakke koster under 8 000 kr. Den rimeligste koster 13 203 kr. Du kan velge den og fjerne det du klarer deg uten (pakken sier fra hvis noe blir nødvendig), eller be en selger finne noe rimeligere."
       },
       {
         "t": "obs",
@@ -308,7 +308,7 @@
       {
         "t": "obs",
         "d": "Totalpris",
-        "v": "13 203 kr"
+        "v": "13 203 kr"
       }
     ],
     "errors": [],
@@ -362,7 +362,7 @@
       {
         "t": "obs",
         "d": "Prismerker på budsjettskalaen",
-        "v": "Start 7 762 kr, Anbefalt 15 336 kr, Pluss 30 904 kr"
+        "v": "Start 7 762 kr, Anbefalt 15 336 kr, Pluss 30 904 kr"
       },
       {
         "t": "act",
@@ -402,7 +402,7 @@
       {
         "t": "obs",
         "d": "Alternativ og prisforskjell",
-        "v": "Dynamisk XLR-mikrofon / Robust mikrofon som tar opp stemmen din og lite av rommet rundt, for eksempel PC-vifta og tastaturet. Kobles med XLR-kabel til et lydkort eller en mikser. / Velg / (+2 000 kr)"
+        "v": "Dynamisk XLR-mikrofon / Robust mikrofon som tar opp stemmen din og lite av rommet rundt, for eksempel PC-vifta og tastaturet. Kobles med XLR-kabel til et lydkort eller en mikser. / Velg / (+2 000 kr)"
       },
       {
         "t": "act",
@@ -498,7 +498,7 @@
       {
         "t": "obs",
         "d": "Prismerker på budsjettskalaen",
-        "v": "Start 7 963 kr, Anbefalt 9 061 kr, Pluss 16 738 kr"
+        "v": "Start 7 963 kr, Anbefalt 9 061 kr, Pluss 16 738 kr"
       },
       {
         "t": "act",
@@ -597,7 +597,7 @@
       {
         "t": "obs",
         "d": "Prismerker på budsjettskalaen",
-        "v": "Start 4 679 kr, Anbefalt 7 179 kr, Pluss 16 767 kr"
+        "v": "Start 4 679 kr, Anbefalt 7 179 kr, Pluss 16 767 kr"
       },
       {
         "t": "act",
@@ -646,7 +646,7 @@
       {
         "t": "obs",
         "d": "Bestillingen hos selgeren",
-        "v": "EM-49318: D5, status Ny"
+        "v": "EM-48445: D5, status Ny"
       },
       {
         "t": "act",

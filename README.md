@@ -26,6 +26,8 @@ Snarveier som er nyttige i demo og rapport:
 | `#/tilbud/martin` | Et tilbud kunden kan godta, be om endringer i eller avslå |
 | `#/selger/jonas` | Jonas har bedt om endringer, og selgeren lager et nytt tilbud |
 | `#/selger/lina` | Lina har avslått tilbudet og oppgitt en grunn |
+| `#/selger?vis=ferdig&q=lina` | Arbeidslisten med en bestemt visning og et søk |
+| `#/tilbud/martin?svar=avsla` | Tilbudet med skjemaet for å avslå åpent |
 | `#/selger/ordre` | Bestillingene selgeren skal plukke og sende |
 | `#/selger/ordre/EM-48217` | Bestilling der kunden kjøpte uten at mikrofonen var kontrollert |
 | `#/epost` | Demo-innboksen med e-postene kundene får |
