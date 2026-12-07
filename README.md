@@ -11,6 +11,7 @@ Forespørsler, bestillinger og e-poster lagres i nettleseren. Åpne kundevisning
 ## Prøv den
 
 - Publisert prototype: <https://jbenning03.github.io/evenstadindex.html/>
+- Demovideo av hele brukerreisen (4 min): <https://jbenning03.github.io/evenstadindex.html/docs/demovideo.mp4>
 - Lokalt: åpne `index.html` i en nettleser. Prototypen trenger ingen server eller installasjon.
 
 Snarveier som er nyttige i demo og rapport:
