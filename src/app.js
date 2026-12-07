@@ -542,7 +542,7 @@
       <header class="pres-bar">
         <span class="pres-brand" translate="no">Evenstad Musikk</span>
         <span class="pres-meta">Pakkeforslag, ${dateText(new Date())}</span>
-        <span class="pres-acts"><button type="button" class="btn small pres-ghost" data-act="print">Skriv ut<span class="hide-m"> eller lagre som PDF</span></button><a class="btn small pres-ghost" href="${back}" data-act="presclose">Lukk<span class="hide-m"> presentasjonen</span></a></span>
+        <span class="pres-acts"><button type="button" class="btn small pres-ghost" data-act="print">Skriv ut<span class="hide-m">&nbsp;eller lagre som PDF</span></button><a class="btn small pres-ghost" href="${back}" data-act="presclose">Lukk<span class="hide-m">&nbsp;presentasjonen</span></a></span>
       </header>
       <section class="pres-hero">
         ${src.name ? `<p class="pres-for">Til ${esc(src.name)}</p>` : ''}
@@ -926,7 +926,9 @@
       ...added.filter(l => !r.decisions.some(d => d.add && d.add.some(a => a[0] === l.id))).map(l => `La til ${l.q > 1 ? l.q + ' × ' : ''}${lc(P(l.id).n)}.`),
       ...removed.map(l => `Tok ut ${lc(P(l.id).n)}.`), ...changed.map(l => `Endret antall ${lc(P(l.id).n)} til ${l.q}.`)];
     const del = R.delivery(w, new Date());
-    return `Hei ${first}!\n\nTakk for forespørselen. Jeg har sett over ${r.other ? 'det du skrev, og satt sammen en pakke' : 'pakken din'}.\n\n${lines.length ? lines.map(x => '– ' + x).join('\n') + '\n\n' : 'Alt passer sammen, så jeg har ikke endret noe.\n\n'}Totalt blir det ${kr(R.total(w))}, og pakken kan leveres ${dateText(del.date)}. Godtar du tilbudet, sender vi den med en gang.\n\nHilsen Ida i butikken`;
+    // Så lenge noe fortsatt må kontrolleres, lover ikke utkastet at alt passer.
+    const pending = reqFindings(r).some(f => !f.resolved && f.level === 'kontroller');
+    return `Hei ${first}!\n\nTakk for forespørselen. Jeg har sett over ${r.other ? 'det du skrev, og satt sammen en pakke' : 'pakken din'}.\n\n${lines.length ? lines.map(x => '– ' + x).join('\n') + '\n\n' : pending ? '' : 'Alt passer sammen, så jeg har ikke endret noe.\n\n'}Totalt blir det ${kr(R.total(w))}, og pakken kan leveres ${dateText(del.date)}. Godtar du tilbudet, sender vi den med en gang.\n\nHilsen Ida i butikken`;
   }
 
   function sellerDetail(m) {
