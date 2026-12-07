@@ -19,6 +19,8 @@
   const { PRODUCTS, ALTERNATIVES, USES, OWN, EXP, GLOSS } = window.PGDATA;
   const R = window.PG;
   const icon = window.PGICONS.icon;
+  // Produktbilde der det er plass (fra products.js), ellers strekikonet.
+  const photo = (kind, size) => (window.EvenstadProducts && window.EvenstadProducts.photo(kind, size)) || icon(kind, size);
   const $ = (s, el) => (el || document).querySelector(s);
   const app = $('#app');
 
@@ -61,7 +63,7 @@
    * hver sin fane og se det samme. Ingenting sendes til noen server. Kundens pågående pakke lagres per fane (sessionStorage). */
   const STORE = 'pakkegeneratoren-demo-v2', SESSION = 'pakkegeneratoren-okt-v1';
   const SHARED = ['requests', 'orders', 'mails'];
-  const SESS = ['use', 'exp', 'owned', 'notes', 'budget', 'level', 'lines', 'resolved', 'remembered', 'draft', 'orderId', 'other', 'fromRequest'];
+  const SESS = ['use', 'exp', 'owned', 'notes', 'budget', 'level', 'lines', 'resolved', 'remembered', 'draft', 'orderId', 'other', 'fromRequest', 'staff'];
   const enc = o => JSON.stringify(o, (k, v) => v instanceof Set ? { $set: [...v] } : v);
   const dec = t => JSON.parse(t, (k, v) => v && typeof v === 'object' && Array.isArray(v.$set) ? new Set(v.$set)
     : (typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) ? new Date(v) : v));
@@ -140,7 +142,8 @@
   function home() {
     track('view_promotion', { promotion_name: 'pakkegenerator', creative_slot: 'forside' });
     const demoOwned = new Set(['pc']);
-    const demo = R.chain(R.buildPackage('stream', 1, demoOwned), { use: 'stream', owned: demoOwned });
+    const demoLines = R.buildPackage('stream', 1, demoOwned);
+    const demo = R.chain(demoLines, { use: 'stream', owned: demoOwned });
     return `
     <section class="hero bleed">
       <div class="hero-in">
@@ -152,7 +155,9 @@
           <p class="hero-alt">Tar rundt to minutter. Vil du heller snakke med noen, kan du <a href="#/sporsmal" data-act="ask-other">spørre en selger direkte</a>.</p>
         </div>
         <figure class="hero-demo">
-          <p class="hero-demo-h"><span>Streaming, Anbefalt</span><span class="pk-status st-ok">${led('ok')}Alt henger sammen</span></p>
+          ${stageHTML(demoLines).replace('lv-stage', 'lv-stage hd-stage')}
+          <p class="hero-demo-h"><span>Streaming, Anbefalt</span><span class="hd-price">${kr(R.total(demoLines))}</span></p>
+          <p class="pk-status st-ok hd-st">${led('ok')}Alt henger sammen</p>
           ${chainHTML(demo, { demo: true, readonly: true })}
           <figcaption>Eksempel: Henrik (22) skal streame og har PC fra før. Hver grønn lampe betyr at delen er sjekket mot de andre.</figcaption>
         </figure>
@@ -170,10 +175,10 @@
     <section class="checks">
       <h2>Dette passer pakkesjekken på</h2>
       <ul class="check-list">
-        <li>${ico('interface', 40)}<div><strong>At mikrofonen har noe å kobles til</strong><p>En XLR-mikrofon kan ikke kobles rett i PC-en. Pakken får alltid med et lydkort eller en mikser.</p></div></li>
-        <li>${ico('cable-xlr', 40)}<div><strong>At kablene er med</strong><p>Én kabel per mikrofon og høyttaler. Kabler følger sjelden med i esken.</p></div></li>
-        <li>${ico('headphones', 40)}<div><strong>At alle kan høre seg selv</strong><p>Er dere flere enn lydkortet har utganger til, kommer en hodetelefonforsterker med.</p></div></li>
-        <li>${ico('mic', 40)}<div><strong>At utstyret ditt blir sjekket av et menneske</strong><p>Vi kjenner ikke modellen du har hjemme. Derfor sjekker en selger den før du betaler.</p></div></li>
+        <li><span class="ck-ph">${photo('interface', 64)}</span><div><strong>At mikrofonen har noe å kobles til</strong><p>En XLR-mikrofon kan ikke kobles rett i PC-en. Pakken får alltid med et lydkort eller en mikser.</p></div></li>
+        <li><span class="ck-ph">${photo('cable-xlr', 64)}</span><div><strong>At kablene er med</strong><p>Én kabel per mikrofon og høyttaler. Kabler følger sjelden med i esken.</p></div></li>
+        <li><span class="ck-ph">${photo('headphones', 64)}</span><div><strong>At alle kan høre seg selv</strong><p>Er dere flere enn lydkortet har utganger til, kommer en hodetelefonforsterker med.</p></div></li>
+        <li><span class="ck-ph">${photo('mic', 64)}</span><div><strong>At utstyret ditt blir sjekket av et menneske</strong><p>Vi kjenner ikke modellen du har hjemme. Derfor sjekker en selger den før du betaler.</p></div></li>
       </ul>
     </section>`;
   }
@@ -192,7 +197,7 @@
       const card = u => {
         const from = Math.min(...u.levels.map((lv, i) => R.total(R.buildPackage(u.key, i, new Set()))));
         return `<button type="button" class="choice${S.use === u.key ? ' sel' : ''}" data-act="use" data-v="${u.key}" aria-pressed="${S.use === u.key}" data-fid="use-${u.key}">
-          <span class="ico">${icon(u.icon, 40)}</span><strong>${esc(u.n)}</strong>
+          <span class="ico ph">${photo(u.icon, 72)}</span><strong>${esc(u.n)}</strong>
           <span class="choice-ex">${esc(USE_FOR[u.key])}</span><span class="choice-from">Fra ${kr(from)}</span></button>`;
       };
       return `${progress(1)}<section class="wz">
@@ -276,6 +281,43 @@
   }
 
   /* ---------- forslag: tre nivåer ---------- */
+  const CAT_ORDER = ['mic', 'hub', 'cable', 'acc', 'hp', 'spk', 'stand', 'video'];
+  // De viktigste delene i en pakke, til produktbildene øverst på kortet: dyreste først, én av hver type.
+  function heroKinds(lines) {
+    const seen = new Set();
+    return lines.filter(l => !l.owned && !['cable', 'acc'].includes(P(l.id).cat)).sort((x, y) => P(y.id).p - P(x.id).p)
+      .filter(l => { const k = P(l.id).kind; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3).map(l => P(l.id).kind);
+  }
+  const CAT_NAME = { mic: 'Mikrofon', hub: 'Lydkort, mikser eller kontroller', cable: 'Kabler', acc: 'Tilbehør', hp: 'Hodetelefoner', spk: 'Høyttalere', stand: 'Stativ', video: 'Bilde og lys' };
+  function stageHTML(lines) {
+    const k = heroKinds(lines);
+    const order = k.length === 3 ? [k[1], k[0], k[2]] : k;
+    const qty = kind => lines.filter(l => !l.owned && P(l.id).kind === kind).reduce((n, l) => n + l.q, 0);
+    return `<div class="lv-stage n${order.length}" aria-hidden="true">${order.map((kind, i) => `<span class="st-${order.length === 3 ? ['l', 'c', 'r'][i] : 'c'}">${photo(kind, 120)}${qty(kind) > 1 ? `<b class="st-q">× ${qty(kind)}</b>` : ''}</span>`).join('')}</div>`;
+  }
+  function compareHTML(pr, onlyDiff) {
+    const cats = CAT_ORDER.filter(c => pr.shown.some(p => p.lines.some(l => !l.owned && P(l.id).cat === c)));
+    const cell = (p, c) => p.lines.filter(l => !l.owned && P(l.id).cat === c).map(l => ({ kind: P(l.id).kind, t: `${l.q > 1 ? l.q + ' × ' : ''}${P(l.id).n}` }));
+    const rows = cats.map(c => {
+      const cells = pr.shown.map(p => cell(p, c));
+      const sig = x => x.map(i => i.t).join('|');
+      const differs = cells.some(x => sig(x) !== sig(cells[0]));
+      return { c, cells, differs };
+    }).filter(r => !onlyDiff || r.differs);
+    const own = pr.shown[0].lines.filter(l => l.owned);
+    const today = new Date();
+    return `<div class="cmp-wrap" role="region" aria-label="Sammenligning av pakkene" tabindex="0"><table class="cmp">
+      <thead><tr><th scope="col"><span class="sr-only">Del</span></th>${pr.shown.map(p => `<th scope="col" class="${p.i === pr.recommended ? 'rec' : ''}">
+        ${p.i === pr.recommended ? '<span class="cmp-flag">Vårt forslag</span>' : '<span class="cmp-flag ghost" aria-hidden="true">–</span>'}<span class="cmp-ph">${photo(heroKinds(p.lines)[0], 84)}</span><span class="cmp-name">${esc(p.name)}</span><span class="cmp-price">${kr(p.total)}</span></th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r => `<tr class="${r.differs ? 'diff' : 'same'}"><th scope="row">${esc(CAT_NAME[r.c] || r.c)}${r.differs ? '' : '<span class="cmp-d">Likt i alle</span>'}</th>
+        ${r.cells.map((items, k) => `<td class="${pr.shown[k].i === pr.recommended ? 'rec' : ''}">${items.length ? items.map(x => `<span class="cmp-it">${photo(x.kind, 40)}<span>${esc(x.t)}</span></span>`).join('') : '<span class="cmp-none">Ikke med</span>'}</td>`).join('')}</tr>`).join('')}
+        ${!rows.length ? `<tr><td colspan="${pr.shown.length + 1}" class="cmp-empty">Ingen forskjeller å vise.</td></tr>` : ''}
+        ${own.length && !onlyDiff ? `<tr class="same"><th scope="row">Har fra før</th>${pr.shown.map(p => `<td class="${p.i === pr.recommended ? 'rec' : ''}">${own.map(l => `<span>${esc(P(l.id).n)}</span>`).join('')}</td>`).join('')}</tr>` : ''}
+        <tr class="cmp-foot"><th scope="row">Levering</th>${pr.shown.map(p => `<td class="${p.i === pr.recommended ? 'rec' : ''}">${dateText(R.delivery(p.lines, today).date)}</td>`).join('')}</tr>
+        <tr class="cmp-foot"><th scope="row">Pakkesjekk</th>${pr.shown.map(p => { const st = R.status(R.evaluate(p.lines, { use: S.use, owned: S.owned })); return `<td class="${p.i === pr.recommended ? 'rec' : ''}"><span class="cmp-st">${led(STATUS[st].led)}${STATUS[st].t}</span></td>`; }).join('')}</tr>
+        <tr class="cmp-foot cmp-act"><th scope="row"><span class="sr-only">Velg</span></th>${pr.shown.map(p => `<td class="${p.i === pr.recommended ? 'rec' : ''}"><button type="button" class="btn ${p.i === pr.recommended ? 'primary' : 'secondary'} wide" data-act="pick" data-v="${p.i}">Velg ${esc(p.name)}</button></td>`).join('')}</tr>
+      </tbody></table></div>`;
+  }
   function proposalsView() {
     if (!S.use || !S.exp) return go('#/veiviser/1');
     const pr = R.proposals(S.use, S.owned, S.budget);
@@ -283,17 +325,25 @@
     const use = USES[S.use];
     const ownNames = [...S.owned].map(k => OWN.find(o => o.k === k)).filter(Boolean).map(o => lc(o.n));
     const today = new Date();
-    return `<section class="pv">
+    const qp = new URLSearchParams(location.hash.split('?')[1] || '');
+    const cmp = qp.get('vis') === 'sammenlign', onlyDiff = qp.get('forskjeller') === '1';
+    const gen = S.enteredFrom === '#/veiviser/4';
+    return `<section class="pv${gen ? ' gen' : ''}">
       <p><a href="#/veiviser/4" class="back">Endre svarene</a></p>
-      <h1 tabindex="-1">${pr.shown.length === 3 ? 'Tre' : 'To'} pakker for ${esc(lc(use.short))}</h1>
-      <ul class="answers">
-        <li><a href="#/veiviser/1">${esc(use.n)}</a></li>
-        <li><a href="#/veiviser/2">${esc(EXP.find(e => e.k === S.exp).n)}</a></li>
-        <li><a href="#/veiviser/3">${ownNames.length ? 'Har ' + esc(ownNames.join(', ')) : 'Har ikke noe fra før'}</a></li>
-        <li><a href="#/veiviser/4">${S.budget == null ? 'Uten budsjett' : 'Budsjett ' + kr(S.budget)}</a></li>
-      </ul>
+      <div class="pv-head"><div>
+        <h1 tabindex="-1">${pr.shown.length === 3 ? 'Tre' : 'To'} pakker for ${esc(lc(use.short))}</h1>
+        <ul class="answers">
+          <li><a href="#/veiviser/1">${esc(use.n)}</a></li>
+          <li><a href="#/veiviser/2">${esc(EXP.find(e => e.k === S.exp).n)}</a></li>
+          <li><a href="#/veiviser/3">${ownNames.length ? 'Har ' + esc(ownNames.join(', ')) : 'Har ikke noe fra før'}</a></li>
+          <li><a href="#/veiviser/4">${S.budget == null ? 'Uten budsjett' : 'Budsjett ' + kr(S.budget)}</a></li>
+        </ul></div>
+        <nav class="seg seg-links" aria-label="Visning"><a href="#/forslag"${cmp ? '' : ' aria-current="page"'}>Pakkene</a><a href="#/forslag?vis=sammenlign"${cmp ? ' aria-current="page"' : ''}>Sammenlign</a></nav>
+      </div>
+      <p class="gen-line" role="status">${led('ok')}<span>${gen ? `<span class="gen-count" data-to="${R.RULES.length}">0</span> av ${R.RULES.length}` : `Alle ${R.RULES.length}`} regler er sjekket for hver pakke.</span></p>
       ${pr.merged ? `<p class="note">Med utstyret du har, ble to av pakkene like. Vi viser derfor bare ${pr.shown.length}.</p>` : ''}
       ${pr.overBudget ? `<div class="note warn">${led('warn')}<p>Ingen komplett pakke koster under ${kr(S.budget)}. Den rimeligste koster ${kr(pr.shown[0].total)}. Du kan velge den og fjerne det du klarer deg uten (pakken sier fra hvis noe blir nødvendig), eller <a href="#/sporsmal" data-act="ask-pkg" data-level="${pr.shown[0].i}">be en selger finne noe rimeligere</a>.</p></div>` : ''}
+      ${cmp ? `<p class="cmp-hint">Sveip sidelengs for å se alle pakkene.</p><div class="cmp-tools"><label class="tgl"><input type="checkbox" data-act="cmpdiff" data-fid="cmpdiff" ${onlyDiff ? 'checked' : ''}><span>Vis bare forskjellene</span></label></div>${compareHTML(pr, onlyDiff)}` : `
       <div class="levels">${pr.shown.map((p, k) => {
         const rec = p.i === pr.recommended;
         const f = R.evaluate(p.lines, { use: S.use, owned: S.owned });
@@ -302,30 +352,32 @@
         const prev = k ? pr.shown[k - 1] : null;
         const diff = prev ? R.levelDiff(prev.lines, p.lines) : [];
         const items = p.lines.filter(l => !l.owned);
-        return `<article class="lv${rec ? ' rec' : ''}" aria-labelledby="lv-${p.i}">
+        return `<article class="lv${rec ? ' rec' : ''}" aria-labelledby="lv-${p.i}" style="--i:${k}">
+          ${stageHTML(p.lines)}
           <p class="lv-flag${rec ? '' : ' ghost'}"${rec ? '' : ' aria-hidden="true"'}>${S.budget != null && !pr.overBudget ? 'Passer budsjettet ditt' : 'Vårt forslag'}</p>
           <h2 id="lv-${p.i}">${esc(p.name)}</h2><p class="lv-d">${esc(p.d)}</p>
           <p class="lv-price">${kr(p.total)}</p>
-          <p class="lv-del">Levering ${dateText(del.date)}${del.fromSupplier ? '<br><small>En del sendes fra leverandør</small>' : '<br><small>Alt på lager</small>'}</p>
+          <p class="lv-del">Levering ${dateText(del.date)}<br><small>${del.fromSupplier ? 'En del sendes fra leverandør' : 'Alt på lager i Grimstad'}</small></p>
           <p class="lv-key">${esc(p.key)}</p>
-          <ul class="lv-items">${items.map(l => `<li>${ico(P(l.id).kind, 26)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span></li>`).join('')}
-            ${p.lines.filter(l => l.owned).map(l => `<li class="lv-own">${ico(P(l.id).kind, 26)}<span>${esc(P(l.id).n)} (har fra før)</span></li>`).join('')}</ul>
-          ${diff.length ? `<details class="lv-diff"><summary>Hva får du mer enn i ${esc(prev.name)}?</summary><ul>${diff.map(d => `<li>${esc(d)}</li>`).join('')}</ul></details>` : ''}
+          <ul class="lv-items">${items.map(l => `<li><span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span></li>`).join('')}
+            ${p.lines.filter(l => l.owned).map(l => `<li class="lv-own"><span>${esc(P(l.id).n)} (har fra før)</span></li>`).join('')}</ul>
+          ${diff.length ? `<details class="lv-diff"><summary>Dette får du i tillegg til ${esc(prev.name)}</summary><ul>${diff.map(d => `<li>${esc(d)}</li>`).join('')}</ul></details>` : ''}
           <p class="lv-st">${led(STATUS[st].led)}${st === 'kontroller' ? `${f.filter(x => x.level === 'kontroller').length} ${plural(f.filter(x => x.level === 'kontroller').length, 'punkt', 'punkter')} sjekkes av en selger` : STATUS[st].t}</p>
           <button type="button" class="btn ${rec ? 'primary' : 'secondary'} wide" data-act="pick" data-v="${p.i}" data-fid="pick-${p.i}">Velg ${esc(p.name)}</button>
         </article>`;
       }).join('')}
-        <article class="lv lv-seller">
+        <article class="lv lv-seller" style="--i:${pr.shown.length}">
           <h2>Trenger du mer?</h2>
           <p>Større anlegg, flere mikrofoner, et bestemt merke eller noe som ikke passer i en pakke: en selger setter sammen et tilbud til deg.</p>
           <p class="muted">Gratis og ikke bindende.</p>
           <a class="btn secondary wide" href="#/sporsmal" data-act="ask-other">Be om tilbud fra en selger</a>
         </article>
-      </div></section>`;
+      </div>
+      <p class="pv-cmp-link"><a href="#/forslag?vis=sammenlign">Sammenlign pakkene del for del</a></p>`}
+    </section>`;
   }
 
   /* ---------- pakkesiden ---------- */
-  const CAT_ORDER = ['mic', 'hub', 'cable', 'acc', 'hp', 'spk', 'stand', 'video'];
   function altKey(line) {
     const p = P(line.id);
     if (p.cat === 'mic' || p.cat === 'hub') return ALTERNATIVES[p.cat + ':' + S.use] ? p.cat + ':' + S.use : null;
@@ -385,7 +437,7 @@
     const open = S.open === key;
     const why = S.exp === 'erf' ? `<details class="it-why"><summary>Hvorfor er den med?</summary><p>${gl(p.why || '')}</p></details>` : (p.why ? `<p class="it-why">${gl(p.why)}</p>` : '');
     return `<li class="it${l.owned ? ' owned' : ''}${l.auto ? ' auto' : ''}" id="it-${esc(key.replace('#', '-'))}">
-      <div class="it-ill">${icon(p.kind, 56)}${led(st)}</div>
+      <div class="it-ill">${photo(p.kind, 100)}${led(st)}</div>
       <div class="it-body">
         <div class="it-top"><h3>${l.q > 1 ? `<span class="qty-n">${l.q} ×</span> ` : ''}${esc(p.n)}</h3>
           <p class="it-price">${l.owned ? 'Har fra før' : kr(p.p * l.q)}${!l.owned && l.q > 1 ? `<small>${kr(p.p)} stk.</small>` : ''}</p></div>
@@ -407,8 +459,8 @@
         ${open ? `<div class="swap" id="sw-${esc(key)}"><p class="swap-h">Bytt ${esc(lc(p.n))} med</p><ul>${alts.map(id => {
           const a = P(id), sp = swapPreview(lines, key, id);
           const delta = R.total(sp.lines) - R.total(lines);
-          if (sp.blocked) return `<li class="swap-no"><span class="swap-ill">${ico(a.kind, 40)}</span><div><strong>${esc(a.n)}</strong><p>${esc(a.why)}</p><p class="swap-block">${led('bad')}Passer ikke med resten av pakken: ${esc(sp.blocked.text)}</p></div><span class="muted small-t">Passer ikke</span></li>`;
-          return `<li><span class="swap-ill">${ico(a.kind, 40)}</span><div><strong>${esc(a.n)}</strong><p>${esc(a.why)}</p>
+          if (sp.blocked) return `<li class="swap-no"><span class="swap-ill">${photo(a.kind, 58)}</span><div><strong>${esc(a.n)}</strong><p>${esc(a.why)}</p><p class="swap-block">${led('bad')}Passer ikke med resten av pakken: ${esc(sp.blocked.text)}</p></div><span class="muted small-t">Passer ikke</span></li>`;
+          return `<li><span class="swap-ill">${photo(a.kind, 58)}</span><div><strong>${esc(a.n)}</strong><p>${esc(a.why)}</p>
             ${sp.added.length ? `<p class="swap-also">Pakkesjekken legger også til ${sp.added.map(x => lc(P(x.id).n)).join(' og ')}.</p>` : ''}
             ${sp.dropped.length ? `<p class="swap-also">${sp.dropped.map(k => P(k.split('#')[0]).n).join(' og ')} trengs ikke lenger og fjernes.</p>` : ''}</div>
             <button type="button" class="btn small secondary" data-act="swap" data-key="${esc(key)}" data-v="${id}" data-fid="sw-${id}">Velg <span class="nowrap">(${signed(delta)})</span></button></li>`;
@@ -453,18 +505,107 @@
           </section>
         </div>
         <aside class="pk-sum" aria-label="Oppsummering">
-          <div class="sum-total"><span>Totalt</span><strong>${kr(total)}</strong></div>
-          <p class="muted">${R.itemCount(lines)} deler. 14 dagers angrerett. <button type="button" class="btn link" data-act="savepkg" data-fid="savepkg">Lagre pakken på e-post</button></p>
+          <div class="sum-total"><span>Totalt</span><strong data-count-key="total" data-count="${total}">${kr(total)}</strong></div>
+          <p class="muted">${R.itemCount(lines)} deler. 14 dagers angrerett.</p>
+          <p class="sum-links"><button type="button" class="btn link" data-act="savepkg" data-fid="savepkg">Lagre på e-post</button>${S.staff ? '' : '<a class="btn link" href="#/presentasjon">Vis som presentasjon</a>'}</p>
           <div class="sum-del"><strong>Levering ${dateText(del.date)}</strong><span>${del.fromSupplier ? 'Én eller flere deler sendes fra leverandør, så hele pakken kommer samlet.' : 'Alt er på lager i Grimstad.'}</span></div>
           <p class="sum-st st-${st}">${led(STATUS[st].led)}<span>${st === 'ok' ? 'Pakkesjekken har kontrollert at alle delene passer sammen.' : st === 'kontroller' ? 'Utstyret du har fra før, må sjekkes av en selger. Det er gratis, og du får svar på e-post.' : 'Pakken mangler noe for å kunne kobles sammen. Se punktene til venstre.'}</span></p>
-          ${st === 'ok' ? `<a class="btn primary wide" href="#/kasse" data-act="checkout">Gå til kassen</a><a class="btn secondary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger først</a>`
+          ${S.staff ? `<a class="btn primary wide" href="#/presentasjon">Presenter for kunden</a><button type="button" class="btn secondary wide" data-act="staffoffer">Send som tilbud til kunden</button><a class="btn link wide" href="#/kasse" data-act="checkout">Bestill nå i butikken</a>`
+            : st === 'ok' ? `<a class="btn primary wide" href="#/kasse" data-act="checkout">Gå til kassen</a><a class="btn secondary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger først</a>`
             : st === 'kontroller' ? `<a class="btn primary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger for kontroll</a><a class="btn secondary wide" href="#/kasse" data-act="checkout">Gå til kassen likevel</a>`
             : `<button type="button" class="btn primary wide" data-act="jump" data-v="f-${issues[0] ? issues[0].rule : ''}">Se hva som mangler</button><a class="btn secondary wide" href="#/sporsmal" data-act="ask-pkg">Send til en selger</a><a class="btn link wide" href="#/kasse" data-act="checkout">Gå til kassen likevel</a>`}
         </aside>
       </div>
-      <div class="mbar"><div><strong>${kr(total)}</strong><span class="st-${st}">${led(STATUS[st].led)}${STATUS[st].t}</span></div>
+      <div class="mbar"><div><strong data-count-key="mtotal" data-count="${total}">${kr(total)}</strong><span class="st-${st}">${led(STATUS[st].led)}${STATUS[st].t}</span></div>
         ${st === 'ok' ? `<a class="btn primary" href="#/kasse" data-act="checkout">Til kassen</a>` : `<a class="btn primary" href="#/sporsmal" data-act="ask-pkg">Send til selger</a>`}</div>
     </section>`;
+  }
+
+  /* ---------- kundepresentasjonen ----------
+   * En rolig, mørk visning av pakken som en medarbeider kan vise kunden i butikken, eller skrive ut som PDF.
+   * #/presentasjon viser pakken som settes sammen nå. #/presentasjon/<id> viser tilbudet i en sak hos selgeren. */
+  function presentationView(m) {
+    const r = m && m[1] ? S.requests.find(x => x.id === m[1]) : null;
+    if (m && m[1] && !r) return go('#/selger');
+    const src = r ? { lines: offerLines(r), use: r.use, level: r.level, owned: r.owned, resolved: r.resolved, name: r.name }
+      : { lines: S.lines, use: S.use, level: S.level, owned: S.owned, resolved: S.resolved, name: S.staff ? '' : '' };
+    if (!src.use || src.level == null || !src.lines.length) return go(r ? '#/selger/' + r.id : '#/veiviser/1');
+    const use = USES[src.use], lv = use.levels[src.level], lines = src.lines;
+    const c = { use: src.use, owned: src.owned, resolved: src.resolved };
+    const F = R.evaluate(lines, c), st = R.status(F), del = R.delivery(lines, new Date()), total = R.total(lines);
+    const kinds = heroKinds(lines), order = kinds.length === 3 ? [kinds[1], kinds[0], kinds[2]] : kinds;
+    const items = [...lines].filter(l => !l.owned).sort((a, b) => P(b.id).p * b.q - P(a.id).p * a.q);
+    const own = lines.filter(l => l.owned);
+    const back = r ? '#/selger/' + r.id : '#/pakke';
+    const sending = !r && S.staff && S.presSend;
+    return `<article class="pres" aria-labelledby="pres-h">
+      <header class="pres-bar">
+        <span class="pres-brand" translate="no">Evenstad Musikk</span>
+        <span class="pres-meta">Pakkeforslag, ${dateText(new Date())}</span>
+        <span class="pres-acts"><button type="button" class="btn small pres-ghost" data-act="print">Skriv ut<span class="hide-m"> eller lagre som PDF</span></button><a class="btn small pres-ghost" href="${back}" data-act="presclose">Lukk<span class="hide-m"> presentasjonen</span></a></span>
+      </header>
+      <section class="pres-hero">
+        ${src.name ? `<p class="pres-for">Til ${esc(src.name)}</p>` : ''}
+        <h1 id="pres-h" tabindex="-1">${esc(use.short)}: ${esc(lv.n)}</h1>
+        <p class="pres-lead">${esc((R.proposals(src.use, src.owned, null).shown.find(p => p.i === src.level) || {}).key || lv.d)}</p>
+        <div class="pres-stage n${order.length}" aria-hidden="true">${order.map((k, i) => `<span class="ps-${order.length === 3 ? ['l', 'c', 'r'][i] : 'c'}">${photo(k, 240)}</span>`).join('')}</div>
+        <dl class="pres-facts">
+          <div><dt>Totalt</dt><dd class="pf-total">${kr(total)}</dd></div>
+          <div><dt>Levering</dt><dd>${dateText(del.date)}</dd></div>
+          <div><dt>Pakkesjekk</dt><dd>${led(STATUS[st].led)}${st === 'ok' ? 'Alt henger sammen' : st === 'kontroller' ? 'Sjekkes av en selger' : 'Mangler noe'}</dd></div>
+        </dl>
+      </section>
+      <section class="pres-sec" aria-labelledby="pres-items"><h2 id="pres-items">Dette får du</h2>
+        <ul class="pres-items">${items.map(l => { const p = P(l.id); return `<li><span class="pi-ph">${photo(p.kind, 150)}</span>
+          <span class="pi-n">${l.q > 1 ? `<span class="pi-q">${l.q} ×</span> ` : ''}${esc(p.n)}</span>
+          ${p.spec ? `<span class="pi-spec">${esc(p.spec)}</span>` : ''}
+          ${p.why ? `<span class="pi-why">${esc(p.why)}</span>` : ''}
+          <span class="pi-p">${kr(p.p * l.q)}</span></li>`; }).join('')}</ul>
+        ${own.length ? `<p class="pres-own">Du bruker også ${own.map(l => lc(P(l.id).n)).join(', ')} som du har fra før.</p>` : ''}
+      </section>
+      <section class="pres-sec" aria-labelledby="pres-chain"><h2 id="pres-chain">Slik kobles det sammen</h2>${chainHTML(R.chain(lines, c), { readonly: true })}</section>
+      <section class="pres-sec pres-why" aria-labelledby="pres-why"><h2 id="pres-why">Hvorfor denne pakken</h2>
+        <ul>
+          <li><strong>${st === 'ok' ? 'Alt passer sammen.' : 'Kontrollert før du bestiller.'}</strong> ${st === 'ok' ? `Delene er sjekket mot hverandre med ${R.RULES.length} faste regler, så ingenting mangler når pakken kommer.` : 'Utstyret du har fra før, sjekkes av en selger, så du vet at alt passer.'}</li>
+          <li><strong>Kommer samlet.</strong> ${del.fromSupplier ? 'En del sendes fra leverandør, så hele pakken kommer samlet' : 'Alt er på lager i Grimstad, og pakken kommer samlet'} ${dateText(del.date)}.</li>
+          <li><strong>Trygt å prøve.</strong> 14 dagers angrerett fra du mottar varene, og koblingsskjemaet følger med.</li>
+        </ul>
+      </section>
+      <footer class="pres-end">
+        ${r ? `<a class="btn pres-light" href="#/selger/${r.id}">Tilbake til saken</a>`
+          : S.staff ? (sending ? `<form id="presform" class="pres-form" novalidate aria-labelledby="pf-h">
+              <h2 id="pf-h" tabindex="-1">Send tilbudet til kunden</h2>
+              <div class="pres-fields"><div class="field"><label for="p-name">Kundens navn</label><input id="p-name" name="name" autocomplete="off" required aria-describedby="e-pname"><p class="err" id="e-pname" hidden>Skriv kundens navn.</p></div>
+              <div class="field"><label for="p-mail">Kundens e-post</label><input id="p-mail" name="email" type="email" autocomplete="off" spellcheck="false" required aria-describedby="e-pmail"><p class="err" id="e-pmail" hidden>Skriv en e-postadresse, for eksempel navn@eksempel.no.</p></div></div>
+              <div class="row-btns"><button type="submit" class="btn pres-light">Send tilbudet</button><button type="button" class="btn pres-ghost" data-act="pressend" data-v="0">Avbryt</button></div>
+              <p class="pres-fine">Kunden får tilbudet på e-post og kan godta det, be om endringer eller avslå. Saken legges i arbeidslisten din.</p>
+            </form>` : `<button type="button" class="btn pres-light big" data-act="pressend" data-v="1">Send som tilbud til kunden</button><a class="btn pres-ghost big" href="#/kasse" data-act="checkout">Bestill nå i butikken</a>`)
+          : `<a class="btn pres-light big" href="#/kasse" data-act="checkout">Gå til kassen</a><a class="btn pres-ghost big" href="#/sporsmal" data-act="ask-pkg">Send til en selger</a>`}
+        <p class="pres-fine">Studentprototype for IS-219 ved UiA. Produktene er generiske og prisene er eksempler.</p>
+      </footer>
+    </article>`;
+  }
+  // Medarbeideren sender pakken som tilbud rett fra presentasjonen. Det blir en vanlig sak med låst tilbud.
+  function submitPresentation(form) {
+    const name = form.name.value.trim(), email = form.email.value.trim();
+    const okN = !!name, okM = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    $('#e-pname').hidden = okN; form.name.setAttribute('aria-invalid', okN ? 'false' : 'true');
+    $('#e-pmail').hidden = okM; form.email.setAttribute('aria-invalid', okM ? 'false' : 'true');
+    if (!okN) { form.name.focus(); return; } if (!okM) { form.email.focus(); return; }
+    const resolved = Object.assign({}, S.resolved);
+    R.evaluate(S.lines, ctx()).forEach(f => { if (f.level === 'kontroller') resolved[f.rule] = 'selger'; });
+    const first = name.split(' ')[0], del = R.delivery(S.lines, new Date());
+    const text = `Hei ${first}!\n\nTakk for besøket i butikken. Her er pakken vi så på sammen. Alle delene er kontrollert mot hverandre, og pakken kan leveres ${dateText(del.date)}.\n\nHilsen Ida i butikken`;
+    const id = 'b' + Date.now().toString(36).slice(-5);
+    const r = { id, name, email, received: new Date(), status: 'tilbud', source: 'butikk', use: S.use, exp: S.exp, level: S.level, owned: new Set(S.owned), notes: Object.assign({}, S.notes),
+      budget: S.budget, lines: copyLines(S.lines), work: copyLines(S.lines), question: '', other: false, resolved, decisions: [],
+      reply: text, offerText: text, offered: copyLines(S.lines), offerAt: new Date(), version: 1, replyAuto: false };
+    S.requests.unshift(r);
+    track('tilbud_sendt', { value: R.total(r.offered), currency: 'NOK', version: 1, source: 'butikk' });
+    mail('tilbud', email, id, { v: 1, items: copyLines(r.offered), text });
+    S.staff = false; S.presSend = false;
+    go('#/selger/' + id);
+    toast(`Tilbudet er sendt til ${email}. Se det i demo-innboksen.`);
   }
 
   /* ---------- send til selger ---------- */
@@ -562,7 +703,7 @@
       <aside class="co-side" aria-labelledby="co-h">
         <h2 id="co-h">Din bestilling</h2>
         <p class="co-what">${esc(USES[S.use].short)}: ${esc(USES[S.use].levels[S.level].n)}, ${R.itemCount(S.lines)} deler${own ? `, pluss ${own} du har fra før` : ''}</p>
-        <ul class="co-items">${S.lines.filter(l => !l.owned).map(l => `<li>${ico(P(l.id).kind, 28)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span><span class="num">${kr(P(l.id).p * l.q)}</span></li>`).join('')}</ul>
+        <ul class="co-items">${S.lines.filter(l => !l.owned).map(l => `<li>${photo(P(l.id).kind, 44)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</span><span class="num">${kr(P(l.id).p * l.q)}</span></li>`).join('')}</ul>
         <p class="co-line"><span>Totalt</span><span class="co-total">${kr(R.total(S.lines))}</span></p>
         <p class="co-fine">14 dagers angrerett. Koblingsskjemaet følger med i ordrebekreftelsen.</p>
       </aside></div></section>`;
@@ -721,6 +862,7 @@
         <a href="#/epost">E-post til kunder<span>${S.mails.length}</span></a></nav>
       <div class="ws-main">
         <div class="ws-head"><h1 tabindex="-1">${esc((VIEWS.find(v => v[0] === cur) || VIEWS[0])[1])}</h1>
+          <button type="button" class="btn small primary ws-new" data-act="staffstart">Ny pakke med kunde i butikken</button>
           <label class="ws-search"><span class="sr-only">Søk i saker</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="wsq" name="q" data-act="wsq" value="${esc(S.wsQ || '')}" placeholder="Søk på kunde, e-post, ordrenr. eller produkt…" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd></label></div>
         <div class="ws-sum"><div><strong>${act.length}</strong><span>krever handling</span></div><div><strong>${late}</strong><span>over fristen<span class="hide-m"> (én arbeidsdag)</span></span></div><div><strong>${kr(all.filter(c => !c.done).reduce((a, c) => a + c.amount, 0))}</strong><span>i arbeid</span></div></div>
@@ -815,6 +957,7 @@
           <dl>
             <div><dt>Gjelder</dt><dd>${r.other ? 'Fritekst, ingen pakke valgt' + (r.seen ? ` (så på pakkene for ${esc(lc(USES[r.seen].short))})` : '') : esc(USES[r.use].n) + ', ' + esc(USES[r.use].levels[r.level].n)}</dd></div>
             <div><dt>Erfaring</dt><dd>${r.exp ? esc(EXP.find(e => e.k === r.exp).n) : 'Ikke oppgitt'}</dd></div>
+            ${r.source === 'butikk' ? '<div><dt>Kilde</dt><dd>Satt sammen i butikken</dd></div>' : ''}
             <div><dt>Har fra før</dt><dd>${ownNames.length ? esc(ownNames.join(', ')) : 'Ingenting oppgitt'}</dd></div>
             <div><dt>Budsjett</dt><dd>${r.budget ? kr(r.budget) : 'Ikke oppgitt'}</dd></div>
             <div><dt>E-post</dt><dd>${esc(r.email)}</dd></div>
@@ -850,7 +993,8 @@
         </section>
         <section class="panel sd-reply" aria-labelledby="sdr"><h2 id="sdr">${locked ? 'Sendt til kunden' : revising ? 'Nytt tilbud til kunden' : 'Svar til kunden'}</h2>
           ${locked ? `<div class="sent-msg">${esc(r.offerText || '').replace(/\n/g, '<br>')}</div>
-          <p class="sd-sent">${led('ok')}<span>Tilbud sendt ${r.offerAt ? ago(r.offerAt) : ''}. Gjelder til ${dateText(validTo(r))}. <a href="#/tilbud/${r.id}">Se tilbudet slik kunden ser det</a></span></p>` : `
+          <p class="sd-sent">${led('ok')}<span>Tilbud sendt ${r.offerAt ? ago(r.offerAt) : ''}. Gjelder til ${dateText(validTo(r))}. <a href="#/tilbud/${r.id}">Se tilbudet slik kunden ser det</a></span></p>
+          <p><a class="btn secondary wide" href="#/presentasjon/${r.id}">Presenter for kunden</a></p>` : `
           <label for="reply" class="sr-only">Melding</label>
           <textarea id="reply" name="reply" rows="12" data-act="reply" data-id="${r.id}">${esc(r.reply)}</textarea>
           <p><button type="button" class="btn link" data-act="redraft" data-id="${r.id}">Lag nytt utkast fra endringene</button></p>
@@ -923,8 +1067,8 @@
       <h1 tabindex="-1">${(r.version || 1) > 1 ? 'Nytt tilbud til deg, ' : 'Tilbudet ditt, '}${esc(first)}</h1>
       <div class="offer-msg">${esc(r.offerText || r.reply).replace(/\n/g, '<br>')}</div>
       <p class="pk-status st-ok">${led('ok')}Kontrollert av en selger</p>
-      <ul class="offer-items">${w.map(l => { const b = base.find(x => R.keyOf(x) === R.keyOf(l)); const isNew = !b && base.length; return `<li class="${isNew ? 'added' : ''}">${ico(P(l.id).kind, 32)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}${isNew ? ` <span class="tag auto">${prev ? 'Nytt i dette tilbudet' : 'Lagt til av selgeren'}</span>` : b && b.q !== l.q && !l.owned ? ` <span class="tag">Var ${b.q}</span>` : ''}</span><span class="num">${l.owned ? 'Din' : kr(P(l.id).p * l.q)}</span></li>`; }).join('')}
-        ${base.filter(b => !b.owned && !w.some(l => R.keyOf(l) === R.keyOf(b))).map(b => `<li class="removed">${ico(P(b.id).kind, 32)}<span><s>${esc(P(b.id).n)}</s> <span class="tag">${prev ? 'Tatt ut' : 'Tatt ut av selgeren'}</span></span><span></span></li>`).join('')}</ul>
+      <ul class="offer-items">${w.map(l => { const b = base.find(x => R.keyOf(x) === R.keyOf(l)); const isNew = !b && base.length; return `<li class="${isNew ? 'added' : ''}">${photo(P(l.id).kind, 56)}<span>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}${isNew ? ` <span class="tag auto">${prev ? 'Nytt i dette tilbudet' : 'Lagt til av selgeren'}</span>` : b && b.q !== l.q && !l.owned ? ` <span class="tag">Var ${b.q}</span>` : ''}</span><span class="num">${l.owned ? 'Din' : kr(P(l.id).p * l.q)}</span></li>`; }).join('')}
+        ${base.filter(b => !b.owned && !w.some(l => R.keyOf(l) === R.keyOf(b))).map(b => `<li class="removed">${photo(P(b.id).kind, 56)}<span><s>${esc(P(b.id).n)}</s> <span class="tag">${prev ? 'Tatt ut' : 'Tatt ut av selgeren'}</span></span><span></span></li>`).join('')}</ul>
       <div class="co-sum"><p>Levering ${dateText(del.date)}</p><p class="co-total">${kr(R.total(w))}</p></div>
       ${prev && diff ? `<p class="offer-was">${kr(Math.abs(diff))} ${diff < 0 ? 'mindre' : 'mer'} enn forrige tilbud (${kr(R.total(prev))}).</p>` : ''}
       <div id="offer-panel-wrap">${state}</div>
@@ -1012,7 +1156,7 @@
   /* ---------- demo-innboks ---------- */
   function mailFor(type, ref) { const m = S.mails.find(x => x.type === type && x.ref === ref); return m ? m.id : ''; }
   function itemsTable(lines) {
-    return `<table class="mail-items">${lines.map(l => `<tr><td>${ico(P(l.id).kind, 24)}</td><td>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</td><td class="num">${l.owned ? 'Din' : kr(P(l.id).p * l.q)}</td></tr>`).join('')}</table>`;
+    return `<table class="mail-items">${lines.map(l => `<tr><td>${photo(P(l.id).kind, 44)}</td><td>${l.q > 1 ? l.q + ' × ' : ''}${esc(P(l.id).n)}</td><td class="num">${l.owned ? 'Din' : kr(P(l.id).p * l.q)}</td></tr>`).join('')}</table>`;
   }
   const cta = (href, label, kind) => `<p class="mail-cta"><a class="btn ${kind || 'primary'} big" href="${esc(href)}">${esc(label)}</a></p>`;
   function mailContent(m) {
@@ -1180,10 +1324,10 @@
 
   /* ---------- ruter ---------- */
   const ROUTES = [
-    [/^#?\/?$/, home], [/^#\/veiviser\/([1-4])$/, wizard], [/^#\/forslag$/, proposalsView], [/^#\/pakke$/, packageView],
+    [/^#?\/?$/, home], [/^#\/veiviser\/([1-4])$/, wizard], [/^#\/forslag(?:\?[^#]*)?$/, proposalsView], [/^#\/pakke$/, packageView],
     [/^#\/sporsmal$/, requestForm], [/^#\/sendt\/(\w+)$/, requestSent], [/^#\/kasse$/, checkout], [/^#\/ordre$/, orderDone],
     [/^#\/selger(?:\?[^#]*)?$/, sellerInbox], [/^#\/selger\/ordre$/, sellerOrders], [/^#\/selger\/ordre\/([\w-]+)$/, sellerOrder], [/^#\/selger\/(\w+)$/, sellerDetail],
-    [/^#\/tilbud\/(\w+)(?:\?[^#]*)?$/, offerView], [/^#\/om$/, about], [/^#\/epost$/, inbox], [/^#\/epost\/(\w+)$/, inbox],
+    [/^#\/tilbud\/(\w+)(?:\?[^#]*)?$/, offerView], [/^#\/presentasjon$/, presentationView], [/^#\/presentasjon\/(\w+)$/, presentationView], [/^#\/om$/, about], [/^#\/epost$/, inbox], [/^#\/epost\/(\w+)$/, inbox],
   ];
   function go(h) { if (location.hash === h) render(); else location.hash = h; return null; }
   // Bytter adressen uten ny sidevisning (brukes for søk og åpne skjemaer), og husker den så render() ikke tror det er en ny side.
@@ -1208,31 +1352,74 @@
     const route = ROUTES.find(([re]) => re.test(h));
     if (!route) { location.hash = '#/'; return; }
     const newRoute = h !== S.lastRoute;
+    S.enteredFrom = newRoute ? S.lastRoute : null;
     if (newRoute) { S.prevRoute = S.lastRoute; S.lastRoute = h; }
     const fid = !newRoute && document.activeElement && document.activeElement.getAttribute('data-fid');
     const scroll = window.scrollY;
+    const before = newRoute ? {} : countsNow();
     const html = route[1](h.match(route[0]));
     if (html == null) return;
-    app.innerHTML = html;
-    document.body.dataset.view = h.startsWith('#/selger') ? 'selger' : h.startsWith('#/epost') ? (document.body.dataset.view || 'kunde') : 'kunde';
-    const unread = S.mails.filter(x => !x.read).length, fresh = S.requests.filter(r => r.status === 'ny' || (r.status === 'endring' && !r.changeSeen)).length + S.orders.filter(o => o.status === 'ny').length;
-    const mb = $('#mailbadge'), sb = $('#sellerbadge');
-    if (mb) { mb.textContent = unread; mb.hidden = !unread; }
-    if (sb) { sb.textContent = fresh; sb.hidden = !fresh; }
-    saveAll();
-    document.querySelectorAll('[data-view-link]').forEach(a => a.setAttribute('aria-current', a.dataset.viewLink === document.body.dataset.view ? 'page' : 'false'));
-    const h1 = $('h1', app);
-    document.title = (h1 ? h1.textContent.trim() + ' – ' : '') + 'Pakkegeneratoren (prototype)';
-    closeGloss();
-    if (newRoute) {
-      window.scrollTo(0, 0);
-      if (h1 && S.navigated) h1.focus({ preventScroll: true });
-      S.navigated = true;
-    } else {
-      window.scrollTo(0, scroll);
-      const el = fid && app.querySelector(`[data-fid="${CSS.escape(fid)}"]`);
-      if (el) el.focus({ preventScroll: true });
-    }
+    const seq = ++renderSeq;
+    const apply = () => {
+      if (seq !== renderSeq) return; // en nyere visning har allerede tatt over
+      app.innerHTML = html;
+      document.body.dataset.view = h.startsWith('#/presentasjon') ? 'presentasjon' : h.startsWith('#/selger') ? 'selger' : h.startsWith('#/epost') ? (document.body.dataset.view === 'presentasjon' ? 'kunde' : document.body.dataset.view || 'kunde') : 'kunde';
+      document.body.classList.toggle('staff', !!S.staff && !h.startsWith('#/selger') && !h.startsWith('#/epost') && !h.startsWith('#/presentasjon'));
+      const unread = S.mails.filter(x => !x.read).length, fresh = S.requests.filter(r => r.status === 'ny' || (r.status === 'endring' && !r.changeSeen)).length + S.orders.filter(o => o.status === 'ny').length;
+      const mb = $('#mailbadge'), sb = $('#sellerbadge');
+      if (mb) { mb.textContent = unread; mb.hidden = !unread; }
+      if (sb) { sb.textContent = fresh; sb.hidden = !fresh; }
+      saveAll();
+      document.querySelectorAll('[data-view-link]').forEach(a => a.setAttribute('aria-current', a.dataset.viewLink === document.body.dataset.view ? 'page' : 'false'));
+      const h1 = $('h1', app);
+      document.title = (h1 ? h1.textContent.trim() + ' – ' : '') + 'Pakkegeneratoren (prototype)';
+      closeGloss();
+      if (newRoute) {
+        window.scrollTo(0, 0);
+        if (h1 && S.navigated) h1.focus({ preventScroll: true });
+        S.navigated = true;
+      } else {
+        window.scrollTo(0, scroll);
+        const el = fid && app.querySelector(`[data-fid="${CSS.escape(fid)}"]`);
+        if (el) el.focus({ preventScroll: true });
+      }
+      animateCounts(before);
+    };
+    // Myk overgang mellom sider der nettleseren støtter det, men ikke ved første visning eller med redusert bevegelse.
+    if (newRoute && S.navigated && document.startViewTransition && !calm() && !vtBusy) {
+      vtBusy = true;
+      const vt = document.startViewTransition(apply);
+      vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {});
+      vt.finished.catch(() => {}).finally(() => { vtBusy = false; });
+    } else apply();
+  }
+
+  /* ---------- bevegelse ---------- */
+  let renderSeq = 0, vtBusy = false;
+  const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Beløp som endres på samme side, teller seg fram til den nye verdien i stedet for å hoppe.
+  function countsNow() {
+    const o = {};
+    app.querySelectorAll('[data-count-key]').forEach(el => { o[el.dataset.countKey] = +el.dataset.count; });
+    return o;
+  }
+  function tween(el, from, to, ms, fmt) {
+    if (calm() || from === to) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const step = t => {
+      const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(from + (to - from) * e);
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function animateCounts(before) {
+    app.querySelectorAll('[data-count-key]').forEach(el => {
+      const was = before[el.dataset.countKey], now = +el.dataset.count;
+      if (was != null && was !== now) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); tween(el, was, now, 450, kr); }
+    });
+    const g = app.querySelector('.gen-count');
+    if (g) tween(g, 0, +g.dataset.to, 900, n => String(Math.round(n)));
   }
 
   /* ---------- tilbakemeldinger ---------- */
@@ -1429,6 +1616,15 @@
       mail('tilbud', r.email, r.id, { v: r.version, items: copyLines(r.offered), text: r.offerText });
       render(); toast(`${again ? 'Det nye tilbudet' : 'Tilbudet'} er sendt til ${r.email}. Se det i demo-innboksen.`);
     },
+    print() { window.print(); },
+    presclose() { /* lenken gjør jobben */ },
+    pressend(el) { S.presSend = el.dataset.v === '1'; render(); const t = S.presSend ? $('#pf-h') : app.querySelector('[data-act=pressend]'); if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); } },
+    staffstart() {
+      Object.assign(S, { use: null, exp: null, owned: new Set(), notes: {}, budget: null, level: null, lines: [], resolved: {}, remembered: new Set(), other: false, fromRequest: null, staff: true, presSend: false });
+      go('#/veiviser/1');
+    },
+    staffoffer() { S.presSend = true; go('#/presentasjon'); },
+    staffend() { S.staff = false; S.presSend = false; go('#/selger'); },
     offerpanel(el) {
       const k = el.dataset.k || null, was = S.offerPanel;
       S.offerPanel = k ? { id: el.dataset.id, k, reason: was && was.k === k ? was.reason : null, comment: was && was.k === k ? was.comment : '',
@@ -1470,6 +1666,7 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.dataset.act === 'cmpdiff') { keepInUrl('#/forslag?vis=sammenlign' + (el.checked ? '&forskjeller=1' : '')); render(); return; }
     if (el.name === 'reason' && S.offerPanel) { S.offerPanel.reason = el.value; document.querySelectorAll('[data-hint]').forEach(h => { h.hidden = h.dataset.hint !== el.value; }); }
     if (el.dataset.act === 'own') { el.checked ? S.owned.add(el.value) : (S.owned.delete(el.value), delete S.notes[el.value]); if (el.value === 'xlrmic' && el.checked) S.owned.delete('usbmic'); if (el.value === 'usbmic' && el.checked) S.owned.delete('xlrmic'); S.budget = null; render(); }
   });
@@ -1494,9 +1691,11 @@
     if (e.target.id === 'coform') submitCheckout(e.target);
     if (e.target.id === 'declineform') submitDecline(e.target);
     if (e.target.id === 'changeform') submitChange(e.target);
+    if (e.target.id === 'presform') submitPresentation(e.target);
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && glossBtn) { const b = glossBtn; closeGloss(); b.focus(); }
+    else if (e.key === 'Escape' && document.body.dataset.view === 'presentasjon' && !$('dialog[open]')) { const a = app.querySelector('[data-act=presclose]'); if (a) location.hash = a.getAttribute('href'); }
     if (e.key === '/' && $('#wsq') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#wsq').focus(); }
   });
   window.addEventListener('hashchange', render);

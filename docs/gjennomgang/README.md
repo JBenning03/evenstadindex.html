@@ -198,13 +198,13 @@ Kjørt 4. desember 2026. Alle observasjoner under er skrevet ut automatisk av sk
    - *Observert:* Tekst under budsjettet: **Innenfor budsjettet: Start.**
 9. Trykker «Vis pakkene»
 10. Velger den anbefalte pakken
-   - *Observert:* Pakken: **DJ-kontroller, 2 kanaler, Lydkabel RCA–jack, 3 m, Dine hodetelefoner, Aktive høyttalere, par (4")**
+   - *Observert:* Pakken: **DJ-kontroller, 2 kanaler, Lydkabel RCA–jack, 3 m, Dine hodetelefoner, Aktive høyttalere, par (4″)**
 11. Går til kassen
 12. Fyller inn navn og e-post og fullfører
    - *Observert:* Øverst på ordrebekreftelsen: **Levering / tirsdag 8. desember / Hele pakken kommer samlet. / Ordrebekreftelse sendt til / d5@eksempel.no / Kommer den ikke, sjekk søppelpost. Se e-posten i demo-innboksen.**
    - *Observert:* Synlig uten å rulle (skjermhøyde 900 px): **ja**
 13. (Selgeren) åpner bestillingen
-   - *Observert:* Bestillingen hos selgeren: **EM-48445: D5, status Ny**
+   - *Observert:* Bestillingen hos selgeren: **EM-48726: D5, status Ny**
 14. (Selgeren) merker pakken som plukket
 15. (Selgeren) sender pakken
 16. Åpner demo-innboksen

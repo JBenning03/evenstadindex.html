@@ -42,7 +42,7 @@ Forespørsler, bestillinger og e-poster ligger i `localStorage`, slik at alle fa
 
 ## Ruter
 
-`#/`, `#/veiviser/1–4`, `#/forslag`, `#/pakke`, `#/sporsmal`, `#/sendt/:id`, `#/kasse`, `#/ordre`, `#/selger`, `#/selger/:id`, `#/selger/ordre`, `#/selger/ordre/:id`, `#/tilbud/:id`, `#/epost`, `#/epost/:id`, `#/om`. Snarveien `#/pakke/<bruk>/<nivå>?har=pc,xlrmic` bygger en pakke direkte og brukes i demo og tester.
+`#/`, `#/veiviser/1–4`, `#/forslag`, `#/pakke`, `#/sporsmal`, `#/sendt/:id`, `#/kasse`, `#/ordre`, `#/selger`, `#/selger/:id`, `#/selger/ordre`, `#/selger/ordre/:id`, `#/tilbud/:id`, `#/presentasjon`, `#/presentasjon/:id`, `#/epost`, `#/epost/:id`, `#/om`. Visninger og åpne paneler står i adressen: `#/forslag?vis=sammenlign&forskjeller=1`, `#/selger?vis=ferdig&q=kari`, `#/tilbud/:id?svar=avsla`. Snarveien `#/pakke/<bruk>/<nivå>?har=pc,xlrmic` bygger en pakke direkte og brukes i demo og tester.
 
 ## Målepunkter
 

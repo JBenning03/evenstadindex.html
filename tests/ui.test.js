@@ -229,7 +229,7 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.match(await text(p, '#caselist'), /Ingen saker passer/);
     await p.fill('#wsq', '');
     await p.click('.ws-nav a[data-v=ferdig]');
-    assert.match(await text(p, 'h1'), /Ferdige/);
+    await onPage(p, /Ferdige/);
     await p.click('#caselist tr >> nth=0');
     await p.waitForFunction(() => /#\/selger\//.test(location.hash));
     assert.match(await text(p, '.sd-need'), /Kundehistorikk/);
@@ -268,6 +268,7 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.equal(await p.locator('[data-act=sendoffer]').count(), 0, 'et avslått tilbud kan ikke sendes på nytt ved et uhell');
     await p.goto(URL + '#/selger'); await p.waitForSelector('#caselist');
     await p.click('.ws-nav a[data-v=ferdig]');
+    await onPage(p, /Ferdige/);
     assert.match(await text(p, '#caselist'), /Avslått: for dyrt/);
     await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
     assert.match(await text(p, '.mail-list'), /Du har avslått tilbudet/);
@@ -348,8 +349,68 @@ test('grensesnittet', { skip: !chromium && 'Playwright er ikke installert' }, as
     assert.deepEqual(p.errors, []);
   });
 
+  await t.test('pakkene kan sammenlignes del for del, og forskjellene kan vises alene', async () => {
+    const p = await open(browser, '#/veiviser/4');
+    await p.goto(URL + '#/pakke/stream/1?har=pc'); await onPage(p, /Streaming/);
+    await p.goto(URL + '#/veiviser/4'); await onPage(p, /Hvor mye vil du bruke/);
+    await p.click('[data-act=nobudget], [data-act=toProposals] >> nth=0');
+    await onPage(p, /pakker for/);
+    assert.equal(await p.locator('.pv.gen').count(), 1, 'pakkene kommer til syne med en kort animasjon etter veiviseren');
+    assert.equal(await p.locator('.lv .lv-stage .photo').count() > 0, true, 'kortene har produktbilder');
+    await p.click('.seg-links a >> text=Sammenlign');
+    await p.waitForSelector('table.cmp');
+    assert.equal(await p.locator('table.cmp thead th').count(), 4, 'én kolonne per pakke');
+    const all = await p.locator('table.cmp tbody tr:not(.cmp-foot)').count();
+    await p.click('.tgl');
+    await p.waitForFunction(() => /forskjeller=1/.test(location.hash));
+    assert.equal(await p.locator('table.cmp tbody tr.same').count(), 0, 'like rader skjules');
+    assert.ok(await p.locator('table.cmp tbody tr:not(.cmp-foot)').count() <= all);
+    await p.click('table.cmp [data-act=pick] >> nth=1');
+    await onPage(p, /Streaming: Anbefalt/);
+    assert.deepEqual(p.errors, []);
+  });
+
+  await t.test('pakken kan vises som presentasjon for kunden, og Esc lukker den', async () => {
+    const p = await open(browser, '#/pakke/live/1?har=');
+    await onPage(p, /Band og arrangement/);
+    await p.click('.pk-sum a >> text=Vis som presentasjon');
+    await p.waitForSelector('.pres');
+    assert.equal(await p.evaluate(() => document.body.dataset.view), 'presentasjon');
+    assert.equal(await p.locator('.top').isVisible(), false, 'arbeidsverktøyet er skjult i presentasjonen');
+    assert.match(await text(p, '.proto-bar'), /Studentprototype/, 'prototypemerkingen står fortsatt');
+    assert.match(await text(p, '.pres-facts'), /Totalt/);
+    assert.ok(await p.locator('.pres-items li').count() >= 5);
+    await p.keyboard.press('Escape');
+    await onPage(p, /Band og arrangement: Anbefalt/);
+    assert.match(await p.evaluate(() => location.hash), /#\/pakke/);
+    assert.deepEqual(p.errors, []);
+  });
+
+  await t.test('butikkmodus: en medarbeider setter sammen en pakke med kunden og sender den som tilbud', async () => {
+    const p = await open(browser, '#/selger');
+    await p.click('[data-act=staffstart]');
+    await onPage(p, /Hva skal du bruke/);
+    assert.equal(await p.locator('.staffbar').isVisible(), true, 'det er tydelig at man er i butikkmodus');
+    await p.goto(URL + '#/pakke/pod/1?har=pc'); await onPage(p, /Podkast/);
+    await p.click('.pk-sum [data-act=staffoffer]');
+    await p.waitForSelector('#presform');
+    await p.click('#presform button[type=submit]');
+    assert.equal(await p.locator('#e-pname').isVisible(), true, 'navn må fylles ut');
+    await p.fill('#p-name', 'Nora Lund'); await p.fill('#p-mail', 'nora@eksempel.no');
+    await p.click('#presform button[type=submit]');
+    await onPage(p, /Nora Lund/);
+    assert.match(await text(p, '.rs'), /Tilbud sendt/);
+    assert.match(await text(p, '.sd-need'), /Satt sammen i butikken/);
+    assert.equal(await p.locator('.staffbar').isVisible(), false, 'butikkmodus avsluttes når tilbudet er sendt');
+    await p.goto(URL + '#/epost'); await p.waitForSelector('.mail-list');
+    assert.match(await text(p, '.mail-list'), /Nora Lund[\s\S]*Tilbudet ditt er klart/);
+    await p.goto(URL + '#/tilbud/' + (await p.evaluate(() => JSON.parse(localStorage.getItem('pakkegeneratoren-demo-v2')).requests[0].id)));
+    await onPage(p, /Tilbudet ditt, Nora/);
+    assert.deepEqual(p.errors, []);
+  });
+
   await t.test('mobil: ingen sider er bredere enn skjermen', async () => {
-    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/tilbud/martin', '#/tilbud/jonas', '#/selger', '#/selger/kari', '#/selger/jonas', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost', '#/epost/mevaordre', '#/om']) {
+    for (const h of ['#/', '#/veiviser/1', '#/pakke/live/2?har=', '#/pakke/stream/1?har=pc,xlrmic', '#/forslag?vis=sammenlign', '#/presentasjon', '#/presentasjon/martin', '#/tilbud/martin', '#/tilbud/jonas', '#/selger', '#/selger/kari', '#/selger/jonas', '#/selger/ordre', '#/selger/ordre/EM-48217', '#/epost', '#/epost/mevaordre', '#/om']) {
       const p = await open(browser, h, { width: 360, height: 780 });
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(w <= 360, `${h}: ${w}px`);
